@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::factorio::{ModList, ModListItem, split_zip_name};
-use crate::modpack::Resolution;
+use crate::modpack::{Installed, InstalledMod, Resolution};
 use crate::store::{Index, find, link_or_copy};
 use crate::version::Version;
 
@@ -69,6 +69,40 @@ fn zips_in(dir: &Path) -> Vec<(String, String, PathBuf)> {
         }
     }
     out
+}
+
+/// Mods installés dans le dossier mods/ tels que Factorio les chargera : version fixée dans
+/// mod-list.json si elle est présente, sinon la plus récente ; activé selon mod-list.json
+/// (tous activés s'il n'existe pas).
+pub fn read_installed(mods_dir: &Path, builtins: &[String]) -> Installed {
+    let list = ModList::read(mods_dir);
+    let mut by_name: BTreeMap<String, Vec<(Version, PathBuf)>> = BTreeMap::new();
+    for (name, ver, path) in zips_in(mods_dir) {
+        if let Ok(v) = ver.parse::<Version>() {
+            by_name.entry(name).or_default().push((v, path));
+        }
+    }
+    let mut inst = Installed::default();
+    for (name, mut versions) in by_name {
+        versions.sort_by(|a, b| b.0.cmp(&a.0));
+        let item = list.mods.iter().find(|m| m.name == name);
+        let wanted = item.and_then(|m| m.version.as_ref()).and_then(|v| v.parse::<Version>().ok());
+        let (version, path) = wanted
+            .and_then(|w| versions.iter().find(|(v, _)| *v == w).cloned())
+            .unwrap_or_else(|| versions[0].clone());
+        let enabled = list.mods.is_empty() || item.map(|m| m.enabled).unwrap_or(false);
+        inst.mods.insert(name, InstalledMod { version, enabled, path });
+    }
+    if !list.mods.is_empty() {
+        inst.disabled_builtins = Some(
+            builtins
+                .iter()
+                .filter(|b| list.mods.iter().any(|m| &m.name == *b && !m.enabled))
+                .cloned()
+                .collect(),
+        );
+    }
+    inst
 }
 
 fn builtin_items(res: &Resolution, builtins: &[String]) -> Vec<ModListItem> {
@@ -228,6 +262,33 @@ mod tests {
             homepage: String::new(),
             path,
         }
+    }
+
+    #[test]
+    fn read_installed_follows_mod_list() {
+        let dir = std::env::temp_dir().join(format!("fmm-test-{}", crate::modpack::new_id()));
+        fs::create_dir_all(&dir).unwrap();
+        for f in ["a_1.0.0.zip", "a_1.2.0.zip", "b_2.0.0.zip", "b_2.1.0.zip", "c_1.0.0.zip"] {
+            fs::write(dir.join(f), b"x").unwrap();
+        }
+        ModList {
+            mods: vec![
+                ModListItem { name: "base".into(), enabled: true, version: None },
+                ModListItem { name: "quality".into(), enabled: false, version: None },
+                ModListItem { name: "a".into(), enabled: true, version: None },
+                ModListItem { name: "b".into(), enabled: true, version: Some("2.0.0".into()) },
+                ModListItem { name: "c".into(), enabled: false, version: None },
+            ],
+        }
+        .write(&dir)
+        .unwrap();
+        let inst = read_installed(&dir, &["base".to_string(), "quality".to_string()]);
+        assert_eq!(inst.mods["a"].version, Version(1, 2, 0));
+        assert_eq!(inst.mods["b"].version, Version(2, 0, 0));
+        assert!(inst.mods["a"].enabled && !inst.mods["c"].enabled);
+        assert_eq!(inst.mods["b"].path, dir.join("b_2.0.0.zip"));
+        assert_eq!(inst.disabled_builtins, Some(["quality".to_string()].into()));
+        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]

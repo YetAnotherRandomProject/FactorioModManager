@@ -132,6 +132,13 @@ export struct FailRow {
     effect-warn: bool,
 }
 
+export struct PackSyncRow {
+    id: string,
+    name: string,
+    active: bool,
+    role: int,
+}
+
 export struct ConflictRow {
     name: string,
     labels: [string],
@@ -591,6 +598,16 @@ export component AppWindow inherits Window {
     callback conflict-confirm();
     callback conflict-cancel();
 
+    // ---------- Synchronisation d'un modpack depuis Factorio ----------
+    in property <bool> psync-visible: false;
+    in property <string> psync-target;
+    in property <[PackSyncRow]> psync-rows: [];
+    in property <[string]> psync-roles: [];
+    callback pack-sync-open();
+    callback psync-role(int, int);
+    callback psync-preview();
+    callback psync-cancel();
+
     // ---------- Confirmation ----------
     in property <bool> confirm-visible: false;
     in property <string> confirm-title;
@@ -652,6 +669,10 @@ export component AppWindow inherits Window {
             }
             if (root.conflict-visible) {
                 root.conflict-cancel();
+                return accept;
+            }
+            if (root.psync-visible) {
+                root.psync-cancel();
                 return accept;
             }
             if (root.page == 0 && root.detail-visible) {
@@ -1492,6 +1513,12 @@ export component AppWindow inherits Window {
                                         }
                                     }
                                     ActionButton {
+                                        text: "Depuis Factorio…";
+                                        clicked => {
+                                            root.pack-sync-open();
+                                        }
+                                    }
+                                    ActionButton {
                                         text: "Dupliquer";
                                         clicked => {
                                             root.duplicate-pack();
@@ -2275,6 +2302,74 @@ export component AppWindow inherits Window {
                 primary: true;
                 clicked => {
                     root.conflict-confirm();
+                }
+            }
+        }
+    }
+
+    // ---------- Synchronisation depuis Factorio ----------
+    if root.psync-visible: Overlay {
+        dialog-width: 640px;
+        dialog-height: 520px;
+        Text {
+            text: "Synchroniser « " + root.psync-target + " » avec Factorio";
+            font-size: 18px;
+            font-weight: 700;
+            wrap: word-wrap;
+        }
+        Text {
+            text: "Le modpack reprend les mods installés dans le dossier mods/ : nouveaux mods activés, versions, activation et mods supprimés. Indique le rôle des autres modpacks : « Ignorer ses mods » les laisse de côté (ex. un pack QOL joué en même temps), « Synchroniser aussi » met à jour leurs propres mods sans leur ajouter les nouveaux.";
+            wrap: word-wrap;
+            color: Theme.muted;
+        }
+        if root.psync-rows.length == 0: Text {
+            text: "Aucun autre modpack.";
+            color: Theme.muted;
+        }
+        ListView {
+            vertical-stretch: 1;
+            for r[i] in root.psync-rows: HorizontalLayout {
+                padding: 4px;
+                spacing: 8px;
+                height: 44px;
+                Text {
+                    text: r.name;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+                if r.active: VerticalLayout {
+                    alignment: center;
+                    Badge {
+                        text: "actif";
+                        badge-width: 48px;
+                    }
+                }
+                ComboBox {
+                    width: 200px;
+                    model: root.psync-roles;
+                    current-index: r.role;
+                    selected => {
+                        root.psync-role(i, self.current-index);
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            ActionButton {
+                text: "Annuler";
+                clicked => {
+                    root.psync-cancel();
+                }
+            }
+            ActionButton {
+                text: "Aperçu…";
+                primary: true;
+                clicked => {
+                    root.psync-preview();
                 }
             }
         }

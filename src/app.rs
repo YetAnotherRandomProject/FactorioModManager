@@ -15,7 +15,7 @@ use crate::config::{Config, Paths};
 use crate::factorio::{self, ModList};
 use crate::instance;
 use crate::journal;
-use crate::modpack::{self, Conflict, Modpack, PackEntry, Resolution, State};
+use crate::modpack::{self, Conflict, Modpack, PackEntry, PackSync, Resolution, State, SyncRole};
 use crate::portal::{self, ModListEntry, Portal, Release};
 use crate::store::{self, AddMode, Index, Store};
 use crate::sync::{self, SyncPlan};
@@ -23,7 +23,7 @@ use crate::transfer;
 use crate::updater::{self, AppRelease};
 use crate::version::{DepKind, Dependency, Version, factorio_compatible, is_builtin, same_major_minor};
 use crate::{
-    AddRow, AppWindow, FailRow, IssueRow, BuiltinRow, ConflictRow, DepRow, ModRow, PackModRow, PackRow, SaveRow, SearchRow, UpdOptRow,
+    AddRow, AppWindow, FailRow, IssueRow, BuiltinRow, ConflictRow, DepRow, ModRow, PackModRow, PackRow, PackSyncRow, SaveRow, SearchRow, UpdOptRow,
     UpdRow, VersionRow,
 };
 
@@ -121,6 +121,15 @@ enum Confirm {
     BulkDelete(Vec<String>),
     /// Nettoyage : anciennes versions qu'aucun modpack n'utilise.
     CleanRepo(Vec<store::ModInfo>),
+    /// Synchronisation de modpacks depuis les mods installés.
+    PackSync {
+        target: String,
+        /// Rôles des autres modpacks, mémorisés dans la cible.
+        roles: BTreeMap<String, SyncRole>,
+        changes: Vec<PackSync>,
+        /// Zips du dossier mods/ à ajouter au dépôt.
+        imports: Vec<PathBuf>,
+    },
 }
 
 /// Vérification du chargement des mods en cours (instance isolée de Factorio).
@@ -192,6 +201,8 @@ pub struct Core {
     /// Fichiers introuvables relevés par la dernière vérification de chaque ensemble.
     pending_missing: HashMap<String, BTreeSet<String>>,
     upd: Option<UpdSession>,
+    /// Modpack cible du dialogue de synchronisation depuis Factorio.
+    psync_target: Option<String>,
 }
 
 impl Core {
@@ -2156,6 +2167,141 @@ fn import_existing(c: &Shared, w: &Weak<AppWindow>) -> Result<String> {
 }
 
 // ---------------------------------------------------------------------------
+// Synchronisation d'un modpack depuis les mods installés
+// ---------------------------------------------------------------------------
+
+fn open_pack_sync(ui: &AppWindow, k: &mut Core) {
+    let Some(target) = k.selected_pack.as_ref().and_then(|id| k.state.pack(id)).cloned() else { return };
+    if k.config.mods_dir().is_none() {
+        ui.set_status("Configure le dossier de Factorio dans Paramètres.".into());
+        return;
+    }
+    let rows: Vec<PackSyncRow> = k
+        .state
+        .packs
+        .iter()
+        .filter(|p| p.id != target.id)
+        .map(|p| {
+            let active = k.state.is_active(&p.id);
+            // Par défaut, les modpacks joués en même temps sont ignorés.
+            let default = if active { SyncRole::Ignore } else { SyncRole::Skip };
+            let role = target.sync_roles.get(&p.id).copied().unwrap_or(default);
+            PackSyncRow {
+                id: p.id.clone().into(),
+                name: p.name.clone().into(),
+                active,
+                role: SyncRole::CHOICES.iter().position(|r| *r == role).unwrap_or(0) as i32,
+            }
+        })
+        .collect();
+    k.psync_target = Some(target.id.clone());
+    ui.set_psync_target(target.name.into());
+    ui.set_psync_roles(strings(SyncRole::CHOICES.iter().map(|r| r.label().to_string()).collect()));
+    ui.set_psync_rows(model(rows));
+    ui.set_psync_visible(true);
+}
+
+fn preview_pack_sync(ui: &AppWindow, k: &mut Core) {
+    let Some(target) = k.psync_target.clone() else { return };
+    let Some(mods_dir) = k.config.mods_dir() else { return };
+    let mut roles = BTreeMap::new();
+    for r in ui.get_psync_rows().iter() {
+        let role = SyncRole::CHOICES.get(r.role.max(0) as usize).copied().unwrap_or_default();
+        roles.insert(r.id.to_string(), role);
+    }
+    let remembered = roles.clone();
+    roles.insert(target.clone(), SyncRole::Target);
+    let inst = sync::read_installed(&mods_dir, &k.builtins);
+    let changes = modpack::sync_from_installed(&k.state, &roles, &inst);
+    // Versions installées absentes du dépôt : leurs zips y seront ajoutés.
+    let mut imports: Vec<PathBuf> = changes
+        .iter()
+        .flat_map(|c| c.add.iter().map(|(n, v)| (n, *v)).chain(c.update.iter().map(|(n, _, v)| (n, *v))))
+        .filter(|(n, v)| store::find(&k.index, n, v).is_none())
+        .filter_map(|(n, _)| inst.mods.get(n).map(|m| m.path.clone()))
+        .collect();
+    imports.sort();
+    imports.dedup();
+    let ignored: Vec<String> = k
+        .state
+        .packs
+        .iter()
+        .filter(|p| roles.get(&p.id) == Some(&SyncRole::Ignore))
+        .map(|p| p.name.clone())
+        .collect();
+    let n: usize = changes.iter().map(PackSync::count).sum();
+    let mut text = String::new();
+    if n == 0 {
+        text.push_str("Les modpacks correspondent déjà aux mods installés.\n\n");
+    }
+    for c in &changes {
+        text.push_str(&c.summary());
+        text.push('\n');
+    }
+    if !imports.is_empty() {
+        text.push_str(&format!("{} zip(s) du dossier mods/ seront ajoutés au dépôt.\n", imports.len()));
+    }
+    if !ignored.is_empty() {
+        text.push_str(&format!("Mods des modpacks ignorés laissés de côté : {}.\n", ignored.join(", ")));
+    }
+    text.push_str(&format!(
+        "\nDossier : {}\nL'état précédent de chaque modpack reste restaurable (↶).",
+        mods_dir.display()
+    ));
+    ui.set_psync_visible(false);
+    ui.set_confirm_title("Mettre à jour les modpacks depuis Factorio ?".into());
+    ui.set_confirm_text(text.into());
+    ui.set_confirm_ok(if n == 0 { "OK" } else { "Appliquer" }.into());
+    ui.set_confirm_visible(true);
+    k.confirm = Some(Confirm::PackSync { target, roles: remembered, changes, imports });
+}
+
+fn apply_pack_sync(
+    c: &Shared,
+    w: &Weak<AppWindow>,
+    target: String,
+    roles: BTreeMap<String, SyncRole>,
+    changes: Vec<PackSync>,
+    imports: Vec<PathBuf>,
+) -> Result<String> {
+    let store = c.lock().unwrap().store.clone();
+    let mut errors = Vec::new();
+    for (i, z) in imports.iter().enumerate() {
+        post_progress(w, i as f32 / imports.len().max(1) as f32);
+        if let Err(e) = store.add_file(z, AddMode::LinkOrCopy) {
+            errors.push(format!("{} ({e:#})", z.file_name().unwrap_or_default().to_string_lossy()));
+        }
+    }
+    if !imports.is_empty() {
+        rescan(c);
+    }
+    let mut k = c.lock().unwrap();
+    let before = packs_snapshot(&k);
+    for ch in &changes {
+        if let Some(p) = k.state.pack_mut(&ch.pack_id) {
+            ch.apply(p);
+        }
+    }
+    record_history(&mut k, before);
+    if let Some(p) = k.state.pack_mut(&target) {
+        p.sync_roles = roles.into_iter().filter(|(_, r)| *r != SyncRole::Skip).collect();
+    }
+    k.save_state();
+    let n: usize = changes.iter().map(PackSync::count).sum();
+    if n == 0 && errors.is_empty() {
+        return Ok("Les modpacks correspondent déjà aux mods installés.".into());
+    }
+    let summary: String = changes.iter().filter(|c| !c.is_empty()).map(PackSync::summary).collect();
+    journal::log(format!("Synchronisation des modpacks depuis Factorio :\n{summary}"));
+    let packs = changes.iter().filter(|c| !c.is_empty()).count();
+    let mut msg = format!("{n} modification(s) dans {packs} modpack(s) depuis Factorio.");
+    if !errors.is_empty() {
+        msg.push_str(&format!(" Zips non importés : {}", errors.join(", ")));
+    }
+    Ok(msg)
+}
+
+// ---------------------------------------------------------------------------
 // Activation, conflits, synchro, lancement
 // ---------------------------------------------------------------------------
 
@@ -2745,6 +2891,7 @@ pub fn run() -> Result<()> {
         game_running: false,
         pending_missing: HashMap::new(),
         upd: None,
+        psync_target: None,
     };
     core.check_dirs = CheckDirs::new(core.paths.data.join("check"));
     core.refresh_factorio();
@@ -3535,6 +3682,31 @@ fn wire_packs(ui: &AppWindow, core: &Shared) {
         });
     });
     let (c, w) = (core.clone(), ui.as_weak());
+    ui.on_pack_sync_open(move || {
+        let ui = w.unwrap();
+        open_pack_sync(&ui, &mut c.lock().unwrap());
+    });
+    let w = ui.as_weak();
+    ui.on_psync_role(move |i, role| {
+        let ui = w.unwrap();
+        let rows = ui.get_psync_rows();
+        if let Some(mut r) = rows.row_data(i as usize) {
+            r.role = role;
+            rows.set_row_data(i as usize, r);
+        }
+    });
+    let (c, w) = (core.clone(), ui.as_weak());
+    ui.on_psync_preview(move || {
+        let ui = w.unwrap();
+        preview_pack_sync(&ui, &mut c.lock().unwrap());
+    });
+    let (c, w) = (core.clone(), ui.as_weak());
+    ui.on_psync_cancel(move || {
+        let ui = w.unwrap();
+        c.lock().unwrap().psync_target = None;
+        ui.set_psync_visible(false);
+    });
+    let (c, w) = (core.clone(), ui.as_weak());
     ui.on_pack_update(move || {
         let ui = w.unwrap();
         let id = c.lock().unwrap().selected_pack.clone();
@@ -3767,6 +3939,11 @@ fn wire_dialogs(ui: &AppWindow, core: &Shared) {
                     journal::log(format!("Synchronisation de {} :\n{}", mods_dir.display(), plan.summary()));
                     let backup = if settings.is_some() { "mod-list.json et mod-settings.dat (.fmm-backup)" } else { "mod-list.json.fmm-backup" };
                     Ok(format!("Factorio synchronisé : +{} / -{} mod(s). Sauvegarde : {backup}", plan.add.len(), plan.remove.len()))
+                });
+            }
+            Some(Confirm::PackSync { target, roles, changes, imports }) => {
+                task(&ui, &c, "Mise à jour des modpacks depuis Factorio…", move |c, w| {
+                    apply_pack_sync(c, w, target, roles, changes, imports)
                 });
             }
             Some(Confirm::CleanRepo(list)) => {

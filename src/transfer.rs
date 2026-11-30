@@ -140,6 +140,7 @@ pub fn import(src: &Path, store: &Store, tmp_dir: &Path) -> Result<Imported> {
         disabled_builtins: manifest.disabled_builtins,
         saves: vec![],
         history: vec![],
+        sync_roles: Default::default(),
     };
     Ok(Imported { pack, settings, missing })
 }

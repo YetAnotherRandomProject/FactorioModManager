@@ -51,6 +51,199 @@ pub struct Modpack {
     /// États précédents des mods (avant chaque mise à jour), le plus récent en dernier.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub history: Vec<PackSnapshot>,
+    /// Rôle des autres modpacks lors de la synchronisation depuis Factorio (mémorisé).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sync_roles: BTreeMap<String, SyncRole>,
+}
+
+/// Rôle d'un modpack dans une synchronisation depuis les mods installés.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum SyncRole {
+    /// Non concerné : ses mods sont traités comme les autres (ajoutés à la cible s'ils sont installés).
+    #[default]
+    Skip,
+    /// Ses mods sont laissés de côté : ni ajoutés à la cible, ni modifiés dans la cible.
+    Ignore,
+    /// Ses propres mods suivent aussi l'état installé (versions, activation, retraits),
+    /// sans recevoir les nouveaux mods.
+    Update,
+    /// Modpack synchronisé : reçoit en plus les nouveaux mods et l'état des DLC.
+    Target,
+}
+
+impl SyncRole {
+    pub const CHOICES: [SyncRole; 3] = [SyncRole::Skip, SyncRole::Ignore, SyncRole::Update];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            SyncRole::Skip => "Non concerné",
+            SyncRole::Ignore => "Ignorer ses mods",
+            SyncRole::Update => "Synchroniser aussi",
+            SyncRole::Target => "Cible",
+        }
+    }
+}
+
+/// Un mod présent dans le dossier mods/ de Factorio (version chargée par le jeu).
+#[derive(Clone, Debug, PartialEq)]
+pub struct InstalledMod {
+    pub version: Version,
+    pub enabled: bool,
+    pub path: PathBuf,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Installed {
+    pub mods: BTreeMap<String, InstalledMod>,
+    /// Mods intégrés désactivés dans mod-list.json (None : pas de mod-list.json).
+    pub disabled_builtins: Option<BTreeSet<String>>,
+}
+
+/// Modifications d'un modpack pour qu'il corresponde aux mods installés.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PackSync {
+    pub pack_id: String,
+    pub pack_name: String,
+    pub add: Vec<(String, Version)>,
+    /// (nom, ancienne version, nouvelle version)
+    pub update: Vec<(String, String, Version)>,
+    pub enable: Vec<String>,
+    pub disable: Vec<String>,
+    pub remove: Vec<String>,
+    /// Nouvelle liste des DLC désactivés, si elle change.
+    pub builtins: Option<Vec<String>>,
+}
+
+impl PackSync {
+    pub fn is_empty(&self) -> bool {
+        self.add.is_empty()
+            && self.update.is_empty()
+            && self.enable.is_empty()
+            && self.disable.is_empty()
+            && self.remove.is_empty()
+            && self.builtins.is_none()
+    }
+
+    pub fn count(&self) -> usize {
+        self.add.len() + self.update.len() + self.enable.len() + self.disable.len() + self.remove.len()
+            + self.builtins.is_some() as usize
+    }
+
+    pub fn summary(&self) -> String {
+        let mut s = format!("« {} » :\n", self.pack_name);
+        if self.is_empty() {
+            s.push_str("  déjà à jour\n");
+            return s;
+        }
+        for (n, v) in &self.add {
+            s.push_str(&format!("  + {n} {v}\n"));
+        }
+        for (n, old, new) in &self.update {
+            s.push_str(&format!("  ↑ {n} {old} → {new}\n"));
+        }
+        for n in &self.enable {
+            s.push_str(&format!("  ✓ {n} (réactivé)\n"));
+        }
+        for n in &self.disable {
+            s.push_str(&format!("  ✗ {n} (désactivé)\n"));
+        }
+        for n in &self.remove {
+            s.push_str(&format!("  − {n} (absent de Factorio, retiré)\n"));
+        }
+        if let Some(b) = &self.builtins {
+            let b = if b.is_empty() { "aucun".to_string() } else { b.join(", ") };
+            s.push_str(&format!("  DLC désactivés : {b}\n"));
+        }
+        s
+    }
+
+    pub fn apply(&self, pack: &mut Modpack) {
+        pack.mods.retain(|e| !self.remove.contains(&e.name));
+        for (n, _, v) in &self.update {
+            if let Some(e) = pack.mods.iter_mut().find(|e| &e.name == n) {
+                e.version = v.to_string();
+            }
+        }
+        for e in pack.mods.iter_mut() {
+            if self.enable.contains(&e.name) {
+                e.enabled = true;
+            }
+            if self.disable.contains(&e.name) {
+                e.enabled = false;
+            }
+        }
+        for (n, v) in &self.add {
+            pack.set_mod(n, v);
+        }
+        if let Some(b) = &self.builtins {
+            pack.disabled_builtins = b.clone();
+        }
+    }
+}
+
+/// Calcule les modifications à apporter aux modpacks pour refléter les mods installés.
+/// `roles` : rôle de chaque modpack (absent = non concerné) ; un seul doit être `Target`.
+/// Les mods des modpacks ignorés ne sont jamais touchés ; les nouveaux mods installés et activés
+/// vont dans la cible, sauf s'ils appartiennent déjà à un modpack synchronisé aussi.
+pub fn sync_from_installed(state: &State, roles: &BTreeMap<String, SyncRole>, inst: &Installed) -> Vec<PackSync> {
+    let role = |p: &Modpack| roles.get(&p.id).copied().unwrap_or_default();
+    let ignored: BTreeSet<&str> = state
+        .packs
+        .iter()
+        .filter(|p| role(p) == SyncRole::Ignore)
+        .flat_map(|p| p.mods.iter().map(|e| e.name.as_str()))
+        .collect();
+    let ignored_builtins: BTreeSet<&str> = state
+        .packs
+        .iter()
+        .filter(|p| role(p) == SyncRole::Ignore)
+        .flat_map(|p| p.disabled_builtins.iter().map(|s| s.as_str()))
+        .collect();
+    let claimed: BTreeSet<&str> = state
+        .packs
+        .iter()
+        .filter(|p| matches!(role(p), SyncRole::Update | SyncRole::Target))
+        .flat_map(|p| p.mods.iter().map(|e| e.name.as_str()))
+        .collect();
+    let mut out = Vec::new();
+    for pack in state.packs.iter().filter(|p| matches!(role(p), SyncRole::Update | SyncRole::Target)) {
+        let mut ch = PackSync { pack_id: pack.id.clone(), pack_name: pack.name.clone(), ..Default::default() };
+        for e in pack.mods.iter().filter(|e| !ignored.contains(e.name.as_str())) {
+            let Some(m) = inst.mods.get(&e.name) else {
+                ch.remove.push(e.name.clone());
+                continue;
+            };
+            if e.version.parse::<Version>().ok() != Some(m.version) {
+                ch.update.push((e.name.clone(), e.version.clone(), m.version));
+            }
+            match (e.enabled, m.enabled) {
+                (false, true) => ch.enable.push(e.name.clone()),
+                (true, false) => ch.disable.push(e.name.clone()),
+                _ => {}
+            }
+        }
+        if role(pack) == SyncRole::Target {
+            for (name, m) in &inst.mods {
+                if m.enabled && !ignored.contains(name.as_str()) && !claimed.contains(name.as_str()) {
+                    ch.add.push((name.clone(), m.version));
+                }
+            }
+            if let Some(off) = &inst.disabled_builtins {
+                // Les DLC désactivés par un modpack ignoré ne sont pas repris (sauf s'ils l'étaient déjà).
+                let mut new: BTreeSet<String> =
+                    off.iter().filter(|b| !ignored_builtins.contains(b.as_str())).cloned().collect();
+                new.extend(pack.disabled_builtins.iter().filter(|b| ignored_builtins.contains(b.as_str())).cloned());
+                let old: BTreeSet<String> = pack.disabled_builtins.iter().cloned().collect();
+                if new != old {
+                    ch.builtins = Some(new.into_iter().collect());
+                }
+            }
+        }
+        out.push(ch);
+    }
+    out.sort_by_key(|c| roles.get(&c.pack_id) != Some(&SyncRole::Target));
+    out
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -406,6 +599,61 @@ mod tests {
         assert_eq!(after.len(), 1);
         assert_eq!(after[0].disable, vec!["a".to_string(), "b".to_string()]);
         assert!(p.entry("ok").unwrap().enabled);
+    }
+
+    #[test]
+    fn sync_from_installed_multi_packs() {
+        let mut s = State::default();
+        let mut main = pack("Main", &[("big", "1.0.0"), ("gone", "1.0.0"), ("off", "1.0.0"), ("shared", "1.0.0")]);
+        main.mods.iter_mut().find(|e| e.name == "off").unwrap().enabled = false;
+        s.packs.push(main);
+        s.packs.push(pack("QOL", &[("helper", "1.0.0"), ("shared", "2.0.0")]));
+        s.packs.push(pack("Libs", &[("flib", "0.1.0"), ("dropped", "1.0.0")]));
+        s.packs.push(pack("Other", &[("misc", "1.0.0")]));
+        s.packs[1].disabled_builtins = vec!["quality".into()];
+        let mut inst = Installed::default();
+        let m = |v: &str, enabled: bool| InstalledMod { version: v.parse().unwrap(), enabled, path: PathBuf::new() };
+        inst.mods.insert("big".into(), m("1.1.0", true));
+        inst.mods.insert("off".into(), m("1.0.0", true));
+        inst.mods.insert("shared".into(), m("2.0.0", true));
+        inst.mods.insert("helper".into(), m("1.5.0", true));
+        inst.mods.insert("flib".into(), m("0.2.0", true));
+        inst.mods.insert("misc".into(), m("1.0.0", true));
+        inst.mods.insert("new".into(), m("3.0.0", true));
+        inst.mods.insert("unused".into(), m("1.0.0", false));
+        inst.disabled_builtins = Some(["quality".to_string(), "elevated-rails".to_string()].into());
+
+        let roles: BTreeMap<String, SyncRole> = [
+            ("Main".to_string(), SyncRole::Target),
+            ("QOL".to_string(), SyncRole::Ignore),
+            ("Libs".to_string(), SyncRole::Update),
+        ]
+        .into();
+        let out = sync_from_installed(&s, &roles, &inst);
+        assert_eq!(out.len(), 2);
+        let main = &out[0];
+        assert_eq!(main.pack_name, "Main");
+        // misc (pack non concerné) et new vont dans la cible ; helper (ignoré) et flib (Libs) non.
+        assert_eq!(main.add, vec![("misc".to_string(), Version(1, 0, 0)), ("new".to_string(), Version(3, 0, 0))]);
+        assert_eq!(main.update, vec![("big".to_string(), "1.0.0".to_string(), Version(1, 1, 0))]);
+        assert_eq!(main.enable, vec!["off".to_string()]);
+        assert_eq!(main.remove, vec!["gone".to_string()]);
+        // « shared » appartient au pack ignoré : la cible n'y touche pas.
+        assert!(!main.update.iter().any(|u| u.0 == "shared"));
+        // quality est désactivé par un pack ignoré : seul elevated-rails est repris.
+        assert_eq!(main.builtins, Some(vec!["elevated-rails".to_string()]));
+        let libs = &out[1];
+        assert!(libs.add.is_empty());
+        assert_eq!(libs.update, vec![("flib".to_string(), "0.1.0".to_string(), Version(0, 2, 0))]);
+        assert_eq!(libs.remove, vec!["dropped".to_string()]);
+        assert!(libs.builtins.is_none());
+
+        let mut p = s.packs[0].clone();
+        main.apply(&mut p);
+        let names: Vec<&str> = p.mods.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, vec!["big", "misc", "new", "off", "shared"]);
+        assert_eq!(p.entry("big").unwrap().version, "1.1.0");
+        assert!(p.entry("off").unwrap().enabled);
     }
 
     #[test]
