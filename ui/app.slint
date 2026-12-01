@@ -396,7 +396,7 @@ export component AppWindow inherits Window {
     title: "Factorio Mod Manager";
     preferred-width: 1320px;
     preferred-height: 840px;
-    min-width: 960px;
+    min-width: 1100px;
     min-height: 600px;
     icon: @image-url("icon.png");
 
@@ -1513,7 +1513,9 @@ export component AppWindow inherits Window {
                                     color: Theme.warn;
                                     wrap: word-wrap;
                                 }
-                                HorizontalLayout {
+                                // Actions : une ligne si la fenêtre est assez large, sinon deux lignes
+                                // de boutons qui se partagent la largeur (sinon le panneau déborde).
+                                if root.width >= 1420px: HorizontalLayout {
                                     spacing: 6px;
                                     alignment: start;
                                     ActionButton {
@@ -1551,6 +1553,64 @@ export component AppWindow inherits Window {
                                         text: "Supprimer";
                                         clicked => {
                                             root.delete-pack();
+                                        }
+                                    }
+                                }
+                                if root.width < 1420px: VerticalLayout {
+                                    spacing: 6px;
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        Button {
+                                            horizontal-stretch: 1;
+                                            preferred-width: 10px;
+                                            text: "Enregistrer";
+                                            primary: true;
+                                            clicked => {
+                                                root.save-pack-meta();
+                                            }
+                                        }
+                                        Button {
+                                            horizontal-stretch: 1;
+                                            preferred-width: 10px;
+                                            text: "Mettre à jour…";
+                                            clicked => {
+                                                root.pack-update();
+                                            }
+                                        }
+                                        Button {
+                                            horizontal-stretch: 1;
+                                            preferred-width: 10px;
+                                            text: "Depuis Factorio…";
+                                            clicked => {
+                                                root.pack-sync-open();
+                                            }
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        Button {
+                                            horizontal-stretch: 1;
+                                            preferred-width: 10px;
+                                            text: "Dupliquer";
+                                            clicked => {
+                                                root.duplicate-pack();
+                                            }
+                                        }
+                                        if root.s-feat-export: Button {
+                                            horizontal-stretch: 1;
+                                            preferred-width: 10px;
+                                            text: "Exporter…";
+                                            clicked => {
+                                                root.export-pack();
+                                            }
+                                        }
+                                        Button {
+                                            horizontal-stretch: 1;
+                                            preferred-width: 10px;
+                                            text: "Supprimer";
+                                            clicked => {
+                                                root.delete-pack();
+                                            }
                                         }
                                     }
                                 }
