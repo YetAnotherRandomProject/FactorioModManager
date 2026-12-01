@@ -99,11 +99,34 @@ pub fn detect_version(exe: Option<&Path>, user_dir: Option<&Path>) -> Option<Str
             }
         }
     }
-    let text = fs::read_to_string(user_dir?.join("factorio-current.log")).ok()?;
-    let line = text.lines().next()?;
-    let idx = line.find("Factorio ")?;
-    let ver = line[idx + 9..].split_whitespace().next()?;
-    Some(ver.to_string())
+    log_version(user_dir?).map(|(v, _)| v)
+}
+
+/// Version et numéro de build du dernier lancement, depuis l'en-tête du log :
+/// « Factorio 2.1.25 (build 88022, win64, steam, space-age) ».
+pub fn log_version(user_dir: &Path) -> Option<(String, Option<u32>)> {
+    let text = fs::read_to_string(user_dir.join("factorio-current.log")).ok()?;
+    parse_log_header(text.lines().next()?)
+}
+
+fn parse_log_header(line: &str) -> Option<(String, Option<u32>)> {
+    let rest = &line[line.find("Factorio ")? + 9..];
+    let ver = rest.split_whitespace().next()?.to_string();
+    let build = rest
+        .split_once("(build ")
+        .and_then(|(_, b)| b.split(|c: char| !c.is_ascii_digit()).next())
+        .and_then(|b| b.parse().ok());
+    Some((ver, build))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn parses_log_header() {
+        let l = "   0.001 2026-12-01 13:01:51; Factorio 2.1.25 (build 88022, win64, steam, space-age)";
+        assert_eq!(super::parse_log_header(l), Some(("2.1.25".into(), Some(88022))));
+        assert_eq!(super::parse_log_header("0.0 Factorio 2.0.7"), Some(("2.0.7".into(), None)));
+    }
 }
 
 /// Mods intégrés présents dans l'installation (base + DLC), hors "core".

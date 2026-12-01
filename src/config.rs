@@ -85,6 +85,9 @@ pub struct Config {
     /// Passer --cache-sprite-atlas au jeu : les lancements suivants avec les mêmes mods sont plus rapides.
     #[serde(default = "t")]
     pub cache_sprite_atlas: bool,
+    /// Dernière adresse saisie pour importer les mods d'un serveur.
+    #[serde(default)]
+    pub last_server: String,
 }
 
 fn ten() -> u32 {
@@ -111,6 +114,7 @@ impl Default for Config {
             auto_update_app: true,
             check_before_launch: true,
             cache_sprite_atlas: true,
+            last_server: String::new(),
         }
     }
 }

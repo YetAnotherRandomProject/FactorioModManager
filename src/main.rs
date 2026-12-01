@@ -8,6 +8,7 @@ mod instance;
 mod journal;
 mod modpack;
 mod portal;
+mod server;
 mod store;
 mod sync;
 mod transfer;

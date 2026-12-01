@@ -608,6 +608,13 @@ export component AppWindow inherits Window {
     callback psync-preview();
     callback psync-cancel();
 
+    // ---------- Import depuis un serveur ----------
+    in property <bool> srv-visible: false;
+    in-out property <string> srv-address;
+    callback server-open();
+    callback srv-query();
+    callback srv-cancel();
+
     // ---------- Confirmation ----------
     in property <bool> confirm-visible: false;
     in property <string> confirm-title;
@@ -673,6 +680,10 @@ export component AppWindow inherits Window {
             }
             if (root.psync-visible) {
                 root.psync-cancel();
+                return accept;
+            }
+            if (root.srv-visible) {
+                root.srv-cancel();
                 return accept;
             }
             if (root.page == 0 && root.detail-visible) {
@@ -1390,6 +1401,12 @@ export component AppWindow inherits Window {
                                 clicked => {
                                     root.browse-modpacks();
                                 }
+                            }
+                        }
+                        Button {
+                            text: "Depuis un serveur…";
+                            clicked => {
+                                root.server-open();
                             }
                         }
                         if root.s-feat-export: Button {
@@ -2611,6 +2628,53 @@ export component AppWindow inherits Window {
                 enabled: !root.upd-loading && root.upd-count > 0;
                 clicked => {
                     root.upd-confirm();
+                }
+            }
+        }
+    }
+
+    // ---------- Import depuis un serveur ----------
+    if root.srv-visible: Overlay {
+        dialog-width: 560px;
+        dialog-height: 250px;
+        Text {
+            text: "Créer un modpack depuis un serveur";
+            font-size: 18px;
+            font-weight: 700;
+        }
+        Text {
+            text: "Adresse du serveur (ex. serveur.fr ou 1.2.3.4:34197) ou ID de partie du matchmaking. Le modpack reprendra exactement les mods et versions du serveur.";
+            wrap: word-wrap;
+            color: Theme.muted;
+        }
+        srv-edit := LineEdit {
+            text <=> root.srv-address;
+            placeholder-text: "serveur.fr:34197";
+            init => {
+                self.focus();
+            }
+            accepted => {
+                root.srv-query();
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            ActionButton {
+                text: "Annuler";
+                clicked => {
+                    root.srv-cancel();
+                }
+            }
+            ActionButton {
+                text: "Interroger";
+                primary: true;
+                enabled: root.srv-address != "";
+                clicked => {
+                    root.srv-query();
                 }
             }
         }
