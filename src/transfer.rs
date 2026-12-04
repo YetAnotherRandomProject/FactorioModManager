@@ -17,6 +17,8 @@ struct Manifest {
     description: String,
     #[serde(default)]
     base_mod: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    server: Option<String>,
     #[serde(default)]
     factorio_version: Option<String>,
     mods: Vec<PackEntry>,
@@ -57,6 +59,7 @@ fn write_pack(file: fs::File, pack: &Modpack, index: &Index, settings: Option<&P
         name: pack.name.clone(),
         description: pack.description.clone(),
         base_mod: pack.base_mod.clone(),
+        server: pack.server.clone(),
         factorio_version: pack.factorio_version.clone(),
         mods: pack.mods.clone(),
         disabled_builtins: pack.disabled_builtins.clone(),
@@ -135,6 +138,7 @@ pub fn import(src: &Path, store: &Store, tmp_dir: &Path) -> Result<Imported> {
         name: manifest.name,
         description: manifest.description,
         base_mod: manifest.base_mod,
+        server: manifest.server,
         factorio_version: manifest.factorio_version,
         mods: manifest.mods,
         disabled_builtins: manifest.disabled_builtins,

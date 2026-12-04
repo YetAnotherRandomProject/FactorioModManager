@@ -533,6 +533,7 @@ export component AppWindow inherits Window {
     in-out property <string> pack-description: "";
     in-out property <string> pack-factorio: "";
     in property <string> pack-base-mod: "";
+    in property <string> pack-server: "";
     in property <string> pack-factorio-warning: "";
     in property <[PackModRow]> pack-mods: [];
     in property <[BuiltinRow]> pack-builtins: [];
@@ -570,6 +571,7 @@ export component AppWindow inherits Window {
     callback pack-add(string, bool);
     in property <string> pack-undo-label: "";
     callback pack-update();
+    callback pack-server-update();
     callback pack-undo();
 
     // ---------- Mises à jour ----------
@@ -1497,6 +1499,23 @@ export component AppWindow inherits Window {
                                 if root.pack-base-mod != "": Text {
                                     text: "Basé sur le modpack du portail : " + root.pack-base-mod;
                                     color: Theme.muted;
+                                }
+                                if root.pack-server != "": HorizontalLayout {
+                                    spacing: 8px;
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: "Serveur : " + root.pack-server;
+                                        color: Theme.muted;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                    Button {
+                                        horizontal-stretch: 0;
+                                        text: "Mettre à jour depuis le serveur";
+                                        clicked => {
+                                            root.pack-server-update();
+                                        }
+                                    }
                                 }
                                 if root.pack-undo-label != "": HorizontalLayout {
                                     spacing: 8px;

@@ -133,6 +133,8 @@ enum Confirm {
     },
     /// Nouveau modpack reprenant les mods d'un serveur multijoueur.
     ServerPack(ServerInfo),
+    /// Mise à jour d'un modpack lié à un serveur depuis la liste actuelle de ses mods.
+    ServerUpdate(ServerInfo, PackSync),
 }
 
 /// Vérification du chargement des mods en cours (instance isolée de Factorio).
@@ -710,6 +712,7 @@ fn refresh_pack_detail(ui: &AppWindow, k: &Core, reset_meta: bool) {
         ui.set_pack_factorio(pack.factorio_version.clone().unwrap_or_default().into());
     }
     ui.set_pack_base_mod(pack.base_mod.clone().unwrap_or_default().into());
+    ui.set_pack_server(pack.server_address().unwrap_or_default().into());
 
     let target = pack.factorio_version.clone().unwrap_or_default();
     let mut warning = String::new();
@@ -3773,6 +3776,13 @@ fn wire_packs(ui: &AppWindow, core: &Shared) {
         task(&ui, &c, &format!("Interrogation du serveur {input}…"), move |c, w| query_server(c, w, input));
     });
     let (c, w) = (core.clone(), ui.as_weak());
+    ui.on_pack_server_update(move || {
+        let ui = w.unwrap();
+        let Some(id) = c.lock().unwrap().selected_pack.clone() else { return };
+        let addr = ui.get_pack_server();
+        task(&ui, &c, &format!("Interrogation du serveur {addr}…"), move |c, w| query_server_update(c, w, id));
+    });
+    let (c, w) = (core.clone(), ui.as_weak());
     ui.on_pack_mod_deps(move |i| {
         let ui = w.unwrap();
         let (id, entry) = {
@@ -3968,66 +3978,78 @@ fn server_pack_preview(k: &Core, info: &ServerInfo) -> (String, usize) {
     (s, mods.len())
 }
 
-/// Crée un modpack avec exactement les mods (et versions) du serveur, en téléchargeant les manquants.
-fn create_server_pack(c: &Shared, w: &Weak<AppWindow>, info: ServerInfo) -> Result<String> {
-    let (portal, index, builtins, creds, downloads, store, feat_version) = {
-        let k = c.lock().unwrap();
-        (
-            k.portal.clone(),
-            k.index.clone(),
-            k.builtins.clone(),
-            k.credentials(),
-            k.paths.downloads.clone(),
-            k.store.clone(),
-            k.config.feat_factorio_version,
-        )
-    };
-    let mods: Vec<(String, Version)> = info.mods.iter().filter(|(n, _)| !is_builtin(n, &builtins)).cloned().collect();
-    let missing: Vec<&(String, Version)> = mods.iter().filter(|(n, v)| store::find(&index, n, v).is_none()).collect();
+/// Téléchargements nécessaires pour avoir ces versions exactes dans le dépôt.
+struct ServerFetch {
+    jobs: Vec<(String, Release)>,
+    /// Versions absentes du portail (« nom version »).
+    unavailable: Vec<String>,
+    creds: Option<(String, String)>,
+}
 
-    let mut jobs: Vec<(String, Release)> = Vec::new();
-    let mut unavailable: Vec<String> = Vec::new();
-    if !missing.is_empty() {
-        post_status(w, format!("Recherche de {} mod(s) sur le portail…", missing.len()));
-        let names: Vec<String> = missing.iter().map(|(n, _)| n.clone()).collect();
-        let releases = portal.releases_for(&names)?;
-        for (name, ver) in &missing {
-            match releases.get(name).and_then(|rs| rs.iter().find(|r| r.ver() == *ver)) {
-                Some(r) => jobs.push((name.clone(), r.clone())),
-                None => unavailable.push(format!("{name} {ver}")),
+impl ServerFetch {
+    fn prepare(c: &Shared, w: &Weak<AppWindow>, mods: &[(String, Version)]) -> Result<ServerFetch> {
+        let (portal, index, creds) = {
+            let k = c.lock().unwrap();
+            (k.portal.clone(), k.index.clone(), k.credentials())
+        };
+        let missing: Vec<&(String, Version)> = mods.iter().filter(|(n, v)| store::find(&index, n, v).is_none()).collect();
+        let mut jobs: Vec<(String, Release)> = Vec::new();
+        let mut unavailable: Vec<String> = Vec::new();
+        if !missing.is_empty() {
+            post_status(w, format!("Recherche de {} mod(s) sur le portail…", missing.len()));
+            let names: Vec<String> = missing.iter().map(|(n, _)| n.clone()).collect();
+            let releases = portal.releases_for(&names)?;
+            for (name, ver) in &missing {
+                match releases.get(name).and_then(|rs| rs.iter().find(|r| r.ver() == *ver)) {
+                    Some(r) => jobs.push((name.clone(), r.clone())),
+                    None => unavailable.push(format!("{name} {ver}")),
+                }
             }
         }
+        let creds = if jobs.is_empty() {
+            None
+        } else {
+            Some(creds.ok_or_else(|| {
+                anyhow!("identifiants du portail introuvables : connecte-toi au portail dans Factorio ou renseigne-les dans Paramètres")
+            })?)
+        };
+        Ok(ServerFetch { jobs, unavailable, creds })
     }
-    let creds = if jobs.is_empty() {
-        None
-    } else {
-        Some(creds.ok_or_else(|| {
-            anyhow!("identifiants du portail introuvables : connecte-toi au portail dans Factorio ou renseigne-les dans Paramètres")
-        })?)
-    };
 
-    let name = server_label(&info);
-    {
-        let mut k = c.lock().unwrap();
-        let mut p = Modpack::new(&name);
-        p.description = format!("Mods du serveur {}", info.address);
-        if feat_version {
-            p.factorio_version = info.game_version.as_ref().and_then(|v| v.parse::<Version>().ok()).map(|v| v.major_minor());
-        }
-        for (n, v) in &mods {
-            p.set_mod(n, v);
-            p.set_pinned(n, true);
-        }
-        let on_server: HashSet<&str> = info.mods.iter().map(|(n, _)| n.as_str()).collect();
-        p.disabled_builtins = builtins.iter().filter(|b| *b != "base" && !on_server.contains(b.as_str())).cloned().collect();
-        let id = p.id.clone();
-        k.state.packs.push(p);
-        k.selected_pack = Some(id);
-        for (n, rel) in &jobs {
+    /// Marque les téléchargements comme en attente (à appeler avec le verrou).
+    fn mark_pending(&self, k: &mut Core) {
+        for (n, rel) in &self.jobs {
             k.pending.insert(n.clone(), Pending { version: rel.version.clone(), title: n.clone(), progress: 0.0 });
         }
-        k.save_state();
     }
+
+    /// Télécharge et complète le message final avec les échecs éventuels.
+    fn run(self, c: &Shared, w: &Weak<AppWindow>, mut out: String) -> String {
+        let (portal, store, downloads) = {
+            let k = c.lock().unwrap();
+            (k.portal.clone(), k.store.clone(), k.paths.downloads.clone())
+        };
+        let n = self.jobs.len();
+        let failed = download_jobs(c, w, &portal, &store, &downloads, self.creds, self.jobs);
+        if n > 0 {
+            out.push_str(&format!(", {} téléchargé(s)", n - failed.len()));
+        }
+        if !failed.is_empty() {
+            out.push_str(&format!(" — échecs : {}", failed.join(", ")));
+        }
+        if !self.unavailable.is_empty() {
+            out.push_str(&format!(" — introuvables sur le portail : {}", self.unavailable.join(", ")));
+        }
+        out + "."
+    }
+}
+
+fn server_factorio_version(info: &ServerInfo) -> Option<String> {
+    info.game_version.as_ref().and_then(|v| v.parse::<Version>().ok()).map(|v| v.major_minor())
+}
+
+/// Affiche le modpack sélectionné après une modification faite en tâche de fond.
+fn show_selected_pack(c: &Shared, w: &Weak<AppWindow>) {
     let c2 = c.clone();
     let _ = w.upgrade_in_event_loop(move |ui| {
         let k = c2.lock().unwrap();
@@ -4035,17 +4057,120 @@ fn create_server_pack(c: &Shared, w: &Weak<AppWindow>, info: ServerInfo) -> Resu
         refresh_all(&ui, &k);
         refresh_pack_detail(&ui, &k, true);
     });
+}
 
-    let failed = download_jobs(c, w, &portal, &store, &downloads, creds, jobs.clone());
+/// Crée un modpack avec exactement les mods (et versions) du serveur, en téléchargeant les manquants.
+fn create_server_pack(c: &Shared, w: &Weak<AppWindow>, info: ServerInfo) -> Result<String> {
+    let (builtins, feat_version) = {
+        let k = c.lock().unwrap();
+        (k.builtins.clone(), k.config.feat_factorio_version)
+    };
+    let mods: Vec<(String, Version)> = info.mods.iter().filter(|(n, _)| !is_builtin(n, &builtins)).cloned().collect();
+    let fetch = ServerFetch::prepare(c, w, &mods)?;
+
+    let name = server_label(&info);
+    {
+        let mut k = c.lock().unwrap();
+        let mut p = Modpack::new(&name);
+        p.description = format!("Mods du serveur {}", info.address);
+        p.server = Some(info.address.clone());
+        if feat_version {
+            p.factorio_version = server_factorio_version(&info);
+        }
+        // Le calcul de mise à jour sur un modpack vide donne exactement le contenu du serveur.
+        modpack::sync_from_server(&p, &info.mods, &builtins).apply(&mut p);
+        for (n, _) in &mods {
+            p.set_pinned(n, true);
+        }
+        let id = p.id.clone();
+        k.state.packs.push(p);
+        k.selected_pack = Some(id);
+        fetch.mark_pending(&mut k);
+        k.save_state();
+    }
+    show_selected_pack(c, w);
     journal::log(format!("Modpack « {name} » créé depuis le serveur {} ({} mod(s))", info.address, mods.len()));
-    let mut out = format!("Modpack « {name} » créé : {} mod(s), {} téléchargé(s)", mods.len(), jobs.len() - failed.len());
-    if !failed.is_empty() {
-        out.push_str(&format!(" — échecs : {}", failed.join(", ")));
+    Ok(fetch.run(c, w, format!("Modpack « {name} » créé : {} mod(s)", mods.len())))
+}
+
+/// Interroge le serveur d'un modpack et propose d'aligner le modpack sur ses mods actuels.
+fn query_server_update(c: &Shared, w: &Weak<AppWindow>, pack_id: String) -> Result<String> {
+    let (address, creds, game) = {
+        let k = c.lock().unwrap();
+        let p = k.state.pack(&pack_id).ok_or_else(|| anyhow!("modpack introuvable"))?;
+        let a = p.server_address().ok_or_else(|| anyhow!("ce modpack n'est lié à aucun serveur"))?;
+        (a, k.credentials(), k.announced_version())
+    };
+    let info = server::query(&address, creds.as_ref(), game)?;
+    let k = c.lock().unwrap();
+    let pack = k.state.pack(&pack_id).ok_or_else(|| anyhow!("modpack introuvable"))?;
+    let change = modpack::sync_from_server(pack, &info.mods, &k.builtins);
+    let version_change = k.config.feat_factorio_version
+        && server_factorio_version(&info).is_some()
+        && server_factorio_version(&info) != pack.factorio_version;
+    if change.is_empty() && !version_change {
+        return Ok(format!("« {} » correspond déjà aux mods du serveur {address}.", pack.name));
     }
-    if !unavailable.is_empty() {
-        out.push_str(&format!(" — introuvables sur le portail : {}", unavailable.join(", ")));
+    let wanted: Vec<(String, Version)> =
+        change.add.iter().cloned().chain(change.update.iter().map(|(n, _, v)| (n.clone(), *v))).collect();
+    let to_download = wanted.iter().filter(|(n, v)| store::find(&k.index, n, v).is_none()).count();
+    let mut text = format!("Serveur : {address}");
+    if let Some(v) = &info.game_version {
+        text.push_str(&format!("\nVersion du jeu : {v}"));
+        if let Some(local) = &k.game_version
+            && !same_major_minor(v, local)
+        {
+            text.push_str(&format!(" (attention : Factorio {local} installé)"));
+        }
     }
-    Ok(out + ".")
+    text.push_str("\n\n");
+    text.push_str(&change.summary_from("du serveur"));
+    if to_download > 0 {
+        text.push_str(&format!("\n{to_download} mod(s) à télécharger."));
+    }
+    text.push_str("\nLes mods actuels resteront récupérables avec « Revenir à l'état d'avant… ».");
+    let title = format!("Mettre à jour « {} » depuis le serveur ?", pack.name);
+    let n = change.count();
+    drop(k);
+    let c2 = c.clone();
+    let _ = w.upgrade_in_event_loop(move |ui| {
+        c2.lock().unwrap().confirm = Some(Confirm::ServerUpdate(info, change));
+        ui.set_confirm_title(title.into());
+        ui.set_confirm_text(text.into());
+        ui.set_confirm_ok("Mettre à jour".into());
+        ui.set_confirm_visible(true);
+    });
+    Ok(format!("Serveur interrogé : {n} modification(s) proposée(s)."))
+}
+
+/// Applique les mods actuels du serveur au modpack lié, en téléchargeant les versions manquantes.
+fn apply_server_update(c: &Shared, w: &Weak<AppWindow>, info: ServerInfo, change: PackSync) -> Result<String> {
+    let wanted: Vec<(String, Version)> =
+        change.add.iter().cloned().chain(change.update.iter().map(|(n, _, v)| (n.clone(), *v))).collect();
+    let fetch = ServerFetch::prepare(c, w, &wanted)?;
+    let name = {
+        let mut k = c.lock().unwrap();
+        let feat_version = k.config.feat_factorio_version;
+        let before = packs_snapshot(&k);
+        let p = k.state.pack_mut(&change.pack_id).ok_or_else(|| anyhow!("modpack introuvable"))?;
+        change.apply(p);
+        p.server = Some(info.address.clone());
+        for (n, _) in &wanted {
+            p.set_pinned(n, true);
+        }
+        if feat_version && let Some(v) = server_factorio_version(&info) {
+            p.factorio_version = Some(v);
+        }
+        let name = p.name.clone();
+        record_history(&mut k, before);
+        k.selected_pack = Some(change.pack_id.clone());
+        fetch.mark_pending(&mut k);
+        k.save_state();
+        name
+    };
+    show_selected_pack(c, w);
+    journal::log(format!("Mise à jour depuis le serveur {} :\n{}", info.address, change.summary_from("du serveur")));
+    Ok(fetch.run(c, w, format!("« {name} » mis à jour depuis le serveur : {} modification(s)", change.count())))
 }
 
 fn wire_dialogs(ui: &AppWindow, core: &Shared) {
@@ -4127,6 +4252,11 @@ fn wire_dialogs(ui: &AppWindow, core: &Shared) {
             }
             Some(Confirm::ServerPack(info)) => {
                 task(&ui, &c, "Création du modpack du serveur…", move |c, w| create_server_pack(c, w, info));
+            }
+            Some(Confirm::ServerUpdate(info, change)) => {
+                task(&ui, &c, "Mise à jour du modpack depuis le serveur…", move |c, w| {
+                    apply_server_update(c, w, info, change)
+                });
             }
             Some(Confirm::CleanRepo(list)) => {
                 let mut k = c.lock().unwrap();

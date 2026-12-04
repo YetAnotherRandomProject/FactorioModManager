@@ -39,6 +39,9 @@ pub struct Modpack {
     /// Mod du portail (catégorie "mod-packs") dont ce modpack est dérivé.
     #[serde(default)]
     pub base_mod: Option<String>,
+    /// Adresse du serveur multijoueur dont ce modpack reprend les mods.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server: Option<String>,
     #[serde(default)]
     pub factorio_version: Option<String>,
     #[serde(default)]
@@ -131,6 +134,11 @@ impl PackSync {
     }
 
     pub fn summary(&self) -> String {
+        self.summary_from("de Factorio")
+    }
+
+    /// Résumé des modifications ; `source` nomme l'origine des mods (« de Factorio », « du serveur »).
+    pub fn summary_from(&self, source: &str) -> String {
         let mut s = format!("« {} » :\n", self.pack_name);
         if self.is_empty() {
             s.push_str("  déjà à jour\n");
@@ -149,7 +157,7 @@ impl PackSync {
             s.push_str(&format!("  ✗ {n} (désactivé)\n"));
         }
         for n in &self.remove {
-            s.push_str(&format!("  − {n} (absent de Factorio, retiré)\n"));
+            s.push_str(&format!("  − {n} (absent {source}, retiré)\n"));
         }
         if let Some(b) = &self.builtins {
             let b = if b.is_empty() { "aucun".to_string() } else { b.join(", ") };
@@ -246,6 +254,38 @@ pub fn sync_from_installed(state: &State, roles: &BTreeMap<String, SyncRole>, in
     out
 }
 
+/// Modifications d'un modpack pour qu'il ait exactement les mods d'un serveur.
+/// `server_mods` : mods du serveur (intégrés compris) ; `builtins` : mods intégrés de l'installation.
+pub fn sync_from_server(pack: &Modpack, server_mods: &[(String, Version)], builtins: &[String]) -> PackSync {
+    let mut ch = PackSync { pack_id: pack.id.clone(), pack_name: pack.name.clone(), ..Default::default() };
+    let wanted: BTreeMap<&str, Version> =
+        server_mods.iter().filter(|(n, _)| !is_builtin(n, builtins)).map(|(n, v)| (n.as_str(), *v)).collect();
+    for e in &pack.mods {
+        let Some(v) = wanted.get(e.name.as_str()) else {
+            ch.remove.push(e.name.clone());
+            continue;
+        };
+        if e.version.parse::<Version>().ok() != Some(*v) {
+            ch.update.push((e.name.clone(), e.version.clone(), *v));
+        }
+        if !e.enabled {
+            ch.enable.push(e.name.clone());
+        }
+    }
+    for (n, v) in &wanted {
+        if pack.entry(n).is_none() {
+            ch.add.push((n.to_string(), *v));
+        }
+    }
+    let on_server: BTreeSet<&str> = server_mods.iter().map(|(n, _)| n.as_str()).collect();
+    let new: BTreeSet<String> =
+        builtins.iter().filter(|b| *b != "base" && !on_server.contains(b.as_str())).cloned().collect();
+    if new != pack.disabled_builtins.iter().cloned().collect() {
+        ch.builtins = Some(new.into_iter().collect());
+    }
+    ch
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct PackSnapshot {
     /// Date lisible de la mise à jour qui a suivi cet état.
@@ -294,6 +334,15 @@ impl Modpack {
         let snap = self.history.pop()?;
         self.mods = snap.mods;
         Some(snap.at)
+    }
+
+    /// Serveur lié ; pour les modpacks créés avant ce champ, repris de la description
+    /// « Mods du serveur adresse » posée à la création.
+    pub fn server_address(&self) -> Option<String> {
+        self.server.clone().or_else(|| {
+            let a = self.description.strip_prefix("Mods du serveur ")?.trim();
+            (!a.is_empty() && !a.contains(char::is_whitespace)).then(|| a.to_string())
+        })
     }
 
     pub fn entry(&self, name: &str) -> Option<&PackEntry> {
@@ -525,6 +574,31 @@ mod tests {
             p.set_mod(n, &v.parse().unwrap());
         }
         p
+    }
+
+    #[test]
+    fn sync_from_server_matches_server() {
+        let mut p = pack("S", &[("keep", "1.0.0"), ("bump", "1.0.0"), ("gone", "1.0.0"), ("off", "2.0.0")]);
+        p.mods.iter_mut().find(|e| e.name == "off").unwrap().enabled = false;
+        let v = |s: &str| s.parse::<Version>().unwrap();
+        let server = vec![
+            ("base".to_string(), v("2.0.0")),
+            ("space-age".to_string(), v("2.0.0")),
+            ("keep".to_string(), v("1.0.0")),
+            ("bump".to_string(), v("1.1.0")),
+            ("off".to_string(), v("2.0.0")),
+            ("new".to_string(), v("0.1.0")),
+        ];
+        let builtins = vec!["base".to_string(), "quality".to_string(), "space-age".to_string()];
+        let ch = sync_from_server(&p, &server, &builtins);
+        assert_eq!(ch.add, vec![("new".to_string(), v("0.1.0"))]);
+        assert_eq!(ch.update, vec![("bump".to_string(), "1.0.0".to_string(), v("1.1.0"))]);
+        assert_eq!(ch.enable, vec!["off".to_string()]);
+        assert_eq!(ch.remove, vec!["gone".to_string()]);
+        assert_eq!(ch.builtins, Some(vec!["quality".to_string()]));
+        ch.apply(&mut p);
+        let again = sync_from_server(&p, &server, &builtins);
+        assert!(again.is_empty(), "{again:?}");
     }
 
     #[test]

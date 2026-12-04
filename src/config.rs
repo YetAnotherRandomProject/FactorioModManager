@@ -16,15 +16,24 @@ pub struct Paths {
 }
 
 impl Paths {
+    /// Dossiers habituels, ou tout sous `FMM_DATA_DIR` s'il est défini (instance de test isolée).
     pub fn new() -> Result<Paths> {
-        let dirs = directories::ProjectDirs::from("", "", "FactorioModManager")
-            .ok_or_else(|| anyhow!("dossier de données introuvable"))?;
-        let data = dirs.data_dir().to_path_buf();
+        let (data, cache) = match std::env::var_os("FMM_DATA_DIR").filter(|d| !d.is_empty()) {
+            Some(d) => {
+                let d = PathBuf::from(d);
+                (d.clone(), d.join("cache"))
+            }
+            None => {
+                let dirs = directories::ProjectDirs::from("", "", "FactorioModManager")
+                    .ok_or_else(|| anyhow!("dossier de données introuvable"))?;
+                (dirs.data_dir().to_path_buf(), dirs.cache_dir().to_path_buf())
+            }
+        };
         let p = Paths {
             store: data.join("store"),
             packs: data.join("packs"),
             profile: data.join("profile").join("mods"),
-            cache: dirs.cache_dir().to_path_buf(),
+            cache,
             downloads: data.join("downloads"),
             data,
         };
