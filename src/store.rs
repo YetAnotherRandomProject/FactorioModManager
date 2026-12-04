@@ -110,6 +110,22 @@ pub fn read_zip(path: &Path, want_thumb: bool) -> Result<(ModInfo, Option<Vec<u8
     ))
 }
 
+/// Lit changelog.txt (à côté d'info.json) dans le zip d'un mod, s'il en a un.
+pub fn read_changelog(path: &Path) -> Option<String> {
+    let file = fs::File::open(path).ok()?;
+    let mut zip = zip::ZipArchive::new(file).ok()?;
+    let name = zip
+        .file_names()
+        .filter(|n| n.ends_with("/changelog.txt") && n.matches('/').count() == 1)
+        .min_by_key(|n| n.len())
+        .or_else(|| zip.file_names().find(|n| *n == "changelog.txt"))
+        .map(|s| s.to_string())?;
+    let mut bytes = Vec::new();
+    zip.by_name(&name).ok()?.read_to_end(&mut bytes).ok()?;
+    let text = String::from_utf8_lossy(&bytes);
+    Some(text.trim_start_matches('\u{feff}').to_string())
+}
+
 /// Taille maximale des icônes mises en cache (les miniatures d'origine peuvent dépasser 1000 px,
 /// ce qui coûte cher au rendu de chaque image).
 pub const ICON_SIZE: u32 = 128;

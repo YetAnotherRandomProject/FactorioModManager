@@ -1365,6 +1365,7 @@ dependencies = [
  "anyhow",
  "chrono",
  "directories",
+ "flate2",
  "image",
  "open",
  "reqwest",

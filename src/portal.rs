@@ -121,13 +121,14 @@ fn is_transient(e: &anyhow::Error) -> bool {
 /// Nombre de tentatives par téléchargement.
 const DOWNLOAD_ATTEMPTS: u32 = 3;
 
-/// Sections du changelog (format Factorio) postérieures à `since`, la plus récente en premier.
-pub fn changelog_since(text: &str, since: &Version) -> String {
+/// Sections du changelog (format Factorio) strictement après `since` et jusqu'à `upto` inclus
+/// (si donné), la plus récente en premier.
+pub fn changelog_between(text: &str, since: &Version, upto: Option<&Version>) -> String {
     let mut out: Vec<String> = Vec::new();
     let mut current: Option<(Version, Vec<&str>)> = None;
     let flush = |cur: Option<(Version, Vec<&str>)>, out: &mut Vec<String>| {
         if let Some((v, lines)) = cur {
-            if v > *since {
+            if v > *since && upto.is_none_or(|u| v <= *u) {
                 out.push(lines.join("\n").trim_end().to_string());
             }
         }
@@ -508,12 +509,15 @@ Version: 1.0.0
   Info:
     - Première version
 ";
-        let log = changelog_since(text, &"1.0.0".parse().unwrap());
+        let log = changelog_between(text, &"1.0.0".parse().unwrap(), None);
         assert!(log.starts_with("Version: 1.2.0"));
         assert!(log.contains("Correctif"));
         assert!(!log.contains("Première"));
         assert!(!log.contains("Date:"));
-        assert!(changelog_since(text, &"1.2.0".parse().unwrap()).is_empty());
+        assert!(changelog_between(text, &"1.2.0".parse().unwrap(), None).is_empty());
+        let mid = changelog_between(text, &"1.0.0".parse().unwrap(), Some(&"1.1.0".parse().unwrap()));
+        assert!(mid.starts_with("Version: 1.1.0"));
+        assert!(!mid.contains("Nouveau truc"));
     }
 
     /// Test réseau : télécharge un petit mod avec les identifiants de player-data.json.

@@ -23,8 +23,10 @@ use crate::sync::{self, SyncPlan};
 use crate::transfer;
 use crate::updater::{self, AppRelease};
 use crate::version::{DepKind, Dependency, Version, factorio_compatible, is_builtin, same_major_minor};
+use crate::changelog;
+use crate::savefile;
 use crate::{
-    AddRow, AppWindow, FailRow, IssueRow, BuiltinRow, ConflictRow, DepRow, ModRow, PackModRow, PackRow, PackSyncRow, SaveRow, SearchRow, UpdOptRow,
+    AddRow, AppWindow, ClLine, FailRow, IssueRow, BuiltinRow, ConflictRow, DepRow, ModRow, PackModRow, PackRow, PackSyncRow, SaveRow, SearchRow, UpdOptRow,
     UpdRow, VersionRow,
 };
 
@@ -133,6 +135,8 @@ enum Confirm {
     },
     /// Nouveau modpack reprenant les mods d'un serveur multijoueur.
     ServerPack(ServerInfo),
+    /// Nouveau modpack reprenant les mods d'une sauvegarde (liée au modpack).
+    SavePack(ServerInfo, PathBuf),
     /// Mise à jour d'un modpack lié à un serveur depuis la liste actuelle de ses mods.
     ServerUpdate(ServerInfo, PackSync),
 }
@@ -190,6 +194,8 @@ pub struct Core {
     selected_pack: Option<String>,
     dl: Option<DlSession>,
     dl_gen: u64,
+    /// Fenêtre de changelog ouverte : les réponses du portail d'une fenêtre fermée sont ignorées.
+    cl_gen: u64,
     conflicts: Vec<Conflict>,
     conflict_sel: Vec<usize>,
     after_conflict: After,
@@ -1745,7 +1751,8 @@ fn refresh_upd(ui: &AppWindow, k: &Core) {
             from: i.from.to_string().into(),
             to: i.to.to_string().into(),
             source: if i.release.is_some() { "à télécharger" } else { "déjà dans le dépôt" }.into(),
-            changelog: i.changelog.clone().into(),
+            lines: upd_lines(&i.changelog),
+            important: changelog::has_important(&changelog::lines(&i.changelog)),
             checked: i.checked,
         })
         .collect();
@@ -1769,6 +1776,131 @@ fn refresh_upd(ui: &AppWindow, k: &Core) {
     ui.set_upd_rows(model(rows));
     ui.set_upd_opts(model(opts));
     ui.set_upd_count(n as i32);
+}
+
+/// Lignes d'un changelog affichées sous un mod à mettre à jour (le reste : « Changelog complet »).
+const UPD_MAX_LINES: usize = 40;
+
+fn upd_lines(text: &str) -> ModelRc<ClLine> {
+    let lines = changelog::lines(text);
+    let mut rows = cl_rows(&lines[..lines.len().min(UPD_MAX_LINES)], None, None);
+    if lines.len() > UPD_MAX_LINES {
+        rows.push(ClLine {
+            text: format!("… {} ligne(s) de plus : bouton « Changelog complet ».", lines.len() - UPD_MAX_LINES).into(),
+            kind: 5,
+            dim: false,
+        });
+    }
+    model(rows)
+}
+
+/// Lignes pour l'interface. `range` (exclue, incluse) : versions concernées, les autres en
+/// retrait ; `local` : version la plus récente du dépôt, les plus récentes sont signalées.
+fn cl_rows(lines: &[changelog::Line], range: Option<(Version, Version)>, local: Option<Version>) -> Vec<ClLine> {
+    use changelog::Kind;
+    lines
+        .iter()
+        .map(|l| {
+            let in_range = match (range, l.version) {
+                (Some((from, to)), Some(v)) => v > from && v <= to,
+                _ => true,
+            };
+            let mut text = l.text.clone();
+            if l.kind == Kind::Version
+                && let Some(v) = l.version
+            {
+                if range.is_some() && in_range {
+                    text.push_str("   — nouveau dans cette mise à jour");
+                } else if local.is_some_and(|lv| v > lv) {
+                    text.push_str("   — pas encore téléchargée");
+                }
+            }
+            let kind = match l.kind {
+                Kind::Entry => 0,
+                Kind::Version => 1,
+                Kind::Category => 2,
+                Kind::ImportantCategory => 3,
+                Kind::ImportantEntry => 4,
+                Kind::Note => 5,
+            };
+            ClLine { text: text.into(), kind, dim: !in_range }
+        })
+        .collect()
+}
+
+/// Changelog le plus complet du dépôt : celui de la version la plus récente qui en a un.
+fn local_changelog(index: &Index, name: &str) -> Option<(Version, String)> {
+    index.get(name)?.iter().find_map(|m| store::read_changelog(&m.path).map(|t| (m.version, t)))
+}
+
+/// Ouvre le changelog complet d'un mod : celui du dépôt tout de suite, puis celui du portail
+/// s'il peut décrire des versions plus récentes. `range` : versions d'une mise à jour.
+fn open_changelog(ui: &AppWindow, core: &Shared, name: String, range: Option<(Version, Version)>) {
+    let (gen_id, title, local, newest_local, want_portal, portal) = {
+        let mut k = core.lock().unwrap();
+        k.cl_gen += 1;
+        let title = k.index.get(&name).map(|v| display_title(&v[0].title, &name)).unwrap_or(name.clone());
+        let local = local_changelog(&k.index, &name);
+        let newest_local = k.index.get(&name).map(|v| v[0].version);
+        let want_portal = local.is_none()
+            || k.updates.contains_key(&name)
+            || range.is_some_and(|(_, to)| local.as_ref().is_none_or(|(v, _)| to > *v));
+        (k.cl_gen, title, local, newest_local, want_portal, k.portal.clone())
+    };
+    ui.set_cl_title(format!("Changelog — {title}").into());
+    match &local {
+        Some((v, text)) => {
+            ui.set_cl_lines(model(cl_rows(&changelog::lines(text), range, newest_local)));
+            ui.set_cl_info(
+                if want_portal {
+                    format!("Changelog de la version {v} du dépôt. Recherche d'une version plus récente sur le portail…")
+                } else {
+                    format!("Changelog de la version {v} du dépôt.")
+                }
+                .into(),
+            );
+        }
+        None => {
+            ui.set_cl_lines(model(vec![]));
+            ui.set_cl_info("Lecture du changelog sur le portail…".into());
+        }
+    }
+    if let Some((from, to)) = range {
+        let info = ui.get_cl_info();
+        ui.set_cl_info(format!("Mise à jour {from} → {to} : les versions concernées sont en clair, les autres en retrait.\n{info}").into());
+    }
+    ui.set_cl_loading(want_portal);
+    ui.set_cl_visible(true);
+    if !want_portal {
+        return;
+    }
+    let (c, w) = (core.clone(), ui.as_weak());
+    std::thread::spawn(move || {
+        let full = portal.full(&name);
+        let _ = w.upgrade_in_event_loop(move |ui| {
+            if c.lock().unwrap().cl_gen != gen_id {
+                return;
+            }
+            ui.set_cl_loading(false);
+            let prefix = range.map(|(from, to)| format!("Mise à jour {from} → {to} : les versions concernées sont en clair, les autres en retrait.\n")).unwrap_or_default();
+            match (full.as_ref().ok().and_then(|f| f.changelog.as_deref()), &local) {
+                (Some(text), _) => {
+                    ui.set_cl_lines(model(cl_rows(&changelog::lines(text), range, newest_local)));
+                    ui.set_cl_info(format!("{prefix}Changelog du portail.").into());
+                }
+                (None, Some((v, _))) => {
+                    let why = if full.is_ok() { "pas de changelog sur le portail" } else { "portail injoignable" };
+                    ui.set_cl_info(format!("{prefix}Changelog de la version {v} du dépôt ({why}).").into());
+                }
+                (None, None) => {
+                    ui.set_cl_info(
+                        format!("{prefix}{}", if full.is_ok() { "Ce mod n'a pas de changelog." } else { "Changelog indisponible : aucune version téléchargée n'en contient et le portail est injoignable." })
+                            .into(),
+                    );
+                }
+            }
+        });
+    });
 }
 
 /// Ouvre la fenêtre des mises à jour : tous les mods (`pack` = None) ou les mods d'un modpack.
@@ -1857,20 +1989,46 @@ fn open_updates(ui: &AppWindow, core: &Shared, only: Option<Vec<String>>, pack: 
             let p = pack.as_ref().and_then(|id| k.state.pack(id));
             (k.index.clone(), k.builtins.clone(), k.target_factorio(p))
         };
-        let names: Vec<String> = items.iter().map(|i| i.name.clone()).collect();
+        // Changelog lu dans le zip déjà téléchargé de la version cible : exact et sans réseau.
+        let local_logs: HashMap<String, String> = items
+            .iter()
+            .filter_map(|i| {
+                let m = store::find(&index, &i.name, &i.to)?;
+                let text = store::read_changelog(&m.path)?;
+                let log = portal::changelog_between(&text, &i.from, Some(&i.to));
+                (!log.is_empty()).then(|| (i.name.clone(), log))
+            })
+            .collect();
+        let names: Vec<String> = items.iter().map(|i| i.name.clone()).filter(|n| !local_logs.contains_key(n)).collect();
         let fulls: HashMap<String, portal::ModFull> =
             parallel_map(&names, 8, |n| portal.full(n).ok().map(|f| (n.clone(), f))).into_iter().collect();
         let mut items = items;
         let mut opts: Vec<UpdOpt> = Vec::new();
         for it in items.iter_mut() {
             let full = fulls.get(&it.name);
-            it.changelog = match full.and_then(|f| f.changelog.as_deref()) {
-                Some(text) => {
-                    let log = portal::changelog_since(text, &it.from);
-                    if log.is_empty() { "Le changelog ne décrit pas ces versions.".into() } else { short_block(&log, 3000) }
+            it.changelog = if let Some(log) = local_logs.get(&it.name) {
+                log.clone()
+            } else {
+                match full.and_then(|f| f.changelog.as_deref()) {
+                    Some(text) => {
+                        let log = portal::changelog_between(text, &it.from, Some(&it.to));
+                        if log.is_empty() { "Le changelog ne décrit pas ces versions.".into() } else { log }
+                    }
+                    None => {
+                        // Portail muet : on se rabat sur la version téléchargée la plus récente.
+                        let partial = index.get(&it.name).and_then(|v| {
+                            v.iter().filter(|m| m.version > it.from && m.version <= it.to).find_map(|m| {
+                                let log = portal::changelog_between(&store::read_changelog(&m.path)?, &it.from, Some(&m.version));
+                                (!log.is_empty()).then(|| (m.version, log))
+                            })
+                        });
+                        match (partial, full.is_some()) {
+                            (Some((v, log)), _) => format!("Portail injoignable : changements jusqu'à {v}, version déjà téléchargée.\n{log}"),
+                            (None, true) => "Pas de changelog sur le portail.".into(),
+                            (None, false) => "Changelog indisponible (portail injoignable).".into(),
+                        }
+                    }
                 }
-                None if full.is_some() => "Pas de changelog sur le portail.".into(),
-                None => "Changelog indisponible (portail injoignable).".into(),
             };
             // Dépendances de la nouvelle version absentes de l'ancienne.
             let new_deps: Vec<Dependency> = match &it.release {
@@ -1938,14 +2096,6 @@ fn open_updates(ui: &AppWindow, core: &Shared, only: Option<Vec<String>>, pack: 
             refresh_upd(&ui, &k);
         });
     });
-}
-
-/// Texte tronqué à `max` caractères (fin de ligne conservée).
-fn short_block(s: &str, max: usize) -> String {
-    if s.chars().count() <= max {
-        return s.to_string();
-    }
-    format!("{}\n…", s.chars().take(max).collect::<String>())
 }
 
 /// Installe les mises à jour cochées : téléchargements (avec les nouvelles dépendances), puis
@@ -2898,6 +3048,7 @@ pub fn run() -> Result<()> {
         selected_pack: None,
         dl: None,
         dl_gen: 0,
+        cl_gen: 0,
         conflicts: vec![],
         conflict_sel: vec![],
         after_conflict: After::Nothing,
@@ -3632,6 +3783,7 @@ fn wire_packs(ui: &AppWindow, core: &Shared) {
         let Some(path) = dlg.pick_file() else { return };
         let mut k = c.lock().unwrap();
         let Some(id) = k.selected_pack.clone() else { return };
+        let warning = save_mismatch(&k, &id, &path);
         if let Some(p) = k.state.pack_mut(&id) {
             if !p.saves.contains(&path) {
                 p.saves.push(path);
@@ -3639,6 +3791,9 @@ fn wire_packs(ui: &AppWindow, core: &Shared) {
         }
         k.save_state();
         refresh_all(&ui, &k);
+        if let Some(msg) = warning {
+            ui.set_status(msg.into());
+        }
     });
     let (c, w) = (core.clone(), ui.as_weak());
     ui.on_remove_save(move |i| {
@@ -3757,6 +3912,17 @@ fn wire_packs(ui: &AppWindow, core: &Shared) {
         let ui = w.unwrap();
         ui.set_srv_address(c.lock().unwrap().config.last_server.clone().into());
         ui.set_srv_visible(true);
+    });
+    let (c, w) = (core.clone(), ui.as_weak());
+    ui.on_save_pack_open(move || {
+        let ui = w.unwrap();
+        let dir = c.lock().unwrap().config.factorio_user_dir.as_ref().map(|d| d.join("saves"));
+        let mut dlg = rfd::FileDialog::new().add_filter("Sauvegarde Factorio", &["zip"]);
+        if let Some(d) = dir {
+            dlg = dlg.set_directory(d);
+        }
+        let Some(path) = dlg.pick_file() else { return };
+        task(&ui, &c, "Lecture des mods de la sauvegarde…", move |c, w| open_save_pack(c, w, path));
     });
     let w = ui.as_weak();
     ui.on_srv_cancel(move || w.unwrap().set_srv_visible(false));
@@ -3928,7 +4094,7 @@ fn query_server(c: &Shared, w: &Weak<AppWindow>, input: String) -> Result<String
     let info = server::query(&input, creds.as_ref(), game)?;
     let (text, n) = {
         let k = c.lock().unwrap();
-        server_pack_preview(&k, &info)
+        server_pack_preview(&k, &info, &format!("Serveur : {}", info.address))
     };
     let title = format!("Créer un modpack depuis « {} » ?", server_label(&info));
     let c2 = c.clone();
@@ -3947,13 +4113,13 @@ fn server_label(info: &ServerInfo) -> String {
 }
 
 /// Résumé des mods d'un serveur : ceux déjà dans le dépôt et ceux à télécharger.
-fn server_pack_preview(k: &Core, info: &ServerInfo) -> (String, usize) {
+fn server_pack_preview(k: &Core, info: &ServerInfo, source: &str) -> (String, usize) {
     let mods: Vec<&(String, Version)> = info.mods.iter().filter(|(n, _)| !is_builtin(n, &k.builtins)).collect();
     let builtins: Vec<String> =
         info.mods.iter().filter(|(n, _)| is_builtin(n, &k.builtins)).map(|(n, _)| n.clone()).collect();
     let missing: Vec<String> =
         mods.iter().filter(|(n, v)| store::find(&k.index, n, v).is_none()).map(|(n, v)| format!("{n} {v}")).collect();
-    let mut s = format!("Serveur : {}", info.address);
+    let mut s = source.to_string();
     if let Some(v) = &info.game_version {
         s.push_str(&format!("\nVersion du jeu : {v}"));
         if let Some(local) = &k.game_version
@@ -4060,7 +4226,95 @@ fn show_selected_pack(c: &Shared, w: &Weak<AppWindow>) {
 }
 
 /// Crée un modpack avec exactement les mods (et versions) du serveur, en téléchargeant les manquants.
+/// Mods d'une sauvegarde : liée au modpack qui a exactement ces mods, sinon proposition
+/// d'en créer un (avec le modpack le plus proche pour comparaison).
+fn open_save_pack(c: &Shared, w: &Weak<AppWindow>, path: PathBuf) -> Result<String> {
+    let save = savefile::read(&path)?;
+    let label = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "Sauvegarde".into());
+    let info = ServerInfo { name: label.clone(), address: path.display().to_string(), game_version: Some(save.game_version), mods: save.mods };
+    let mut k = c.lock().unwrap();
+    let wanted: BTreeSet<(String, Version)> = info.mods.iter().filter(|(n, _)| !is_builtin(n, &k.builtins)).cloned().collect();
+    // Différences entre la sauvegarde et chaque modpack (mods actifs, versions comprises).
+    let mut best: Option<(usize, String, String)> = None;
+    for p in &k.state.packs {
+        let have: BTreeSet<(String, Version)> = p
+            .mods
+            .iter()
+            .filter(|e| e.enabled && !is_builtin(&e.name, &k.builtins))
+            .filter_map(|e| e.version.parse().ok().map(|v| (e.name.clone(), v)))
+            .collect();
+        let diff = wanted.symmetric_difference(&have).count();
+        if best.as_ref().is_none_or(|(d, _, _)| diff < *d) {
+            best = Some((diff, p.id.clone(), p.name.clone()));
+        }
+    }
+    if let Some((0, id, name)) = &best {
+        if let Some(p) = k.state.pack_mut(id)
+            && !p.saves.contains(&path)
+        {
+            p.saves.push(path.clone());
+        }
+        k.selected_pack = Some(id.clone());
+        k.save_state();
+        drop(k);
+        show_selected_pack(c, w);
+        let msg = format!("« {label} » utilise exactement les mods du modpack « {name} » : sauvegarde liée à ce modpack.");
+        journal::log(&msg);
+        return Ok(msg);
+    }
+    let (mut text, n) = server_pack_preview(&k, &info, &format!("Sauvegarde : {}", path.display()));
+    if let Some((diff, _, name)) = &best {
+        text.push_str(&format!(
+            "
+Modpack le plus proche : « {name} » ({diff} différence(s) de mod ou de version).
+             Le nouveau modpack reprend les versions de la sauvegarde (figées), et la sauvegarde lui est liée."
+        ));
+    }
+    k.confirm = Some(Confirm::SavePack(info, path));
+    drop(k);
+    let title = format!("Créer un modpack depuis la sauvegarde « {label} » ?");
+    let _ = w.upgrade_in_event_loop(move |ui| {
+        ui.set_confirm_title(title.into());
+        ui.set_confirm_text(text.into());
+        ui.set_confirm_ok("Créer le modpack".into());
+        ui.set_confirm_visible(true);
+    });
+    Ok(format!("Sauvegarde lue : {n} mod(s), aucun modpack identique."))
+}
+
+/// Avertissement si une sauvegarde liée à un modpack n'utilise pas les mêmes mods.
+fn save_mismatch(k: &Core, pack_id: &str, path: &Path) -> Option<String> {
+    let save = savefile::read(path).ok()?;
+    let p = k.state.pack(pack_id)?;
+    let mut diffs: Vec<String> = Vec::new();
+    for (n, v) in save.mods.iter().filter(|(n, _)| !is_builtin(n, &k.builtins)) {
+        match p.entry(n).filter(|e| e.enabled) {
+            None => diffs.push(format!("{n} absent")),
+            Some(e) if e.version.parse::<Version>().ok() != Some(*v) => diffs.push(format!("{n} {} au lieu de {v}", e.version)),
+            _ => {}
+        }
+    }
+    let extra = p.mods.iter().filter(|e| e.enabled && !is_builtin(&e.name, &k.builtins) && !save.mods.iter().any(|(n, _)| n == &e.name)).count();
+    if diffs.is_empty() && extra == 0 {
+        return None;
+    }
+    let mut msg = format!("Sauvegarde liée, mais ses mods diffèrent du modpack : {} différence(s)", diffs.len() + extra);
+    if !diffs.is_empty() {
+        let shown: Vec<&str> = diffs.iter().take(5).map(String::as_str).collect();
+        msg.push_str(&format!(" ({}{})", shown.join(", "), if diffs.len() > 5 { ", …" } else { "" }));
+    }
+    if extra > 0 {
+        msg.push_str(&format!(", {extra} mod(s) en plus dans le modpack"));
+    }
+    Some(msg + ". « Depuis une sauvegarde… » crée un modpack identique.")
+}
+
 fn create_server_pack(c: &Shared, w: &Weak<AppWindow>, info: ServerInfo) -> Result<String> {
+    create_pack_from(c, w, info, None)
+}
+
+/// Nouveau modpack aux versions exactes d'un serveur ou d'une sauvegarde (`save`).
+fn create_pack_from(c: &Shared, w: &Weak<AppWindow>, info: ServerInfo, save: Option<PathBuf>) -> Result<String> {
     let (builtins, feat_version) = {
         let k = c.lock().unwrap();
         (k.builtins.clone(), k.config.feat_factorio_version)
@@ -4072,8 +4326,16 @@ fn create_server_pack(c: &Shared, w: &Weak<AppWindow>, info: ServerInfo) -> Resu
     {
         let mut k = c.lock().unwrap();
         let mut p = Modpack::new(&name);
-        p.description = format!("Mods du serveur {}", info.address);
-        p.server = Some(info.address.clone());
+        match &save {
+            Some(path) => {
+                p.description = format!("Mods de la sauvegarde {name}");
+                p.saves.push(path.clone());
+            }
+            None => {
+                p.description = format!("Mods du serveur {}", info.address);
+                p.server = Some(info.address.clone());
+            }
+        }
         if feat_version {
             p.factorio_version = server_factorio_version(&info);
         }
@@ -4089,7 +4351,8 @@ fn create_server_pack(c: &Shared, w: &Weak<AppWindow>, info: ServerInfo) -> Resu
         k.save_state();
     }
     show_selected_pack(c, w);
-    journal::log(format!("Modpack « {name} » créé depuis le serveur {} ({} mod(s))", info.address, mods.len()));
+    let from = if save.is_some() { "la sauvegarde" } else { "le serveur" };
+    journal::log(format!("Modpack « {name} » créé depuis {from} {} ({} mod(s))", info.address, mods.len()));
     Ok(fetch.run(c, w, format!("Modpack « {name} » créé : {} mod(s)", mods.len())))
 }
 
@@ -4252,6 +4515,9 @@ fn wire_dialogs(ui: &AppWindow, core: &Shared) {
             }
             Some(Confirm::ServerPack(info)) => {
                 task(&ui, &c, "Création du modpack du serveur…", move |c, w| create_server_pack(c, w, info));
+            }
+            Some(Confirm::SavePack(info, path)) => {
+                task(&ui, &c, "Création du modpack de la sauvegarde…", move |c, w| create_pack_from(c, w, info, Some(path)));
             }
             Some(Confirm::ServerUpdate(info, change)) => {
                 task(&ui, &c, "Mise à jour du modpack depuis le serveur…", move |c, w| {
@@ -4442,6 +4708,26 @@ fn wire_updates(ui: &AppWindow, core: &Shared) {
         if let Some(o) = k.upd.as_mut().and_then(|u| u.opts.get_mut(i as usize)).filter(|o| o.checkable) {
             o.checked = on;
         }
+    });
+    let (c, w) = (core.clone(), ui.as_weak());
+    ui.on_upd_show_changelog(move |i| {
+        let ui = w.unwrap();
+        let item = c.lock().unwrap().upd.as_ref().and_then(|u| u.items.get(i as usize)).map(|it| (it.name.clone(), it.from, it.to));
+        if let Some((name, from, to)) = item {
+            open_changelog(&ui, &c, name, Some((from, to)));
+        }
+    });
+    let (c, w) = (core.clone(), ui.as_weak());
+    ui.on_show_changelog(move |name| {
+        let ui = w.unwrap();
+        open_changelog(&ui, &c, name.to_string(), None);
+    });
+    let (c, w) = (core.clone(), ui.as_weak());
+    ui.on_cl_close(move || {
+        let ui = w.unwrap();
+        c.lock().unwrap().cl_gen += 1;
+        ui.set_cl_visible(false);
+        ui.set_cl_lines(model(vec![]));
     });
     let (c, w) = (core.clone(), ui.as_weak());
     ui.on_upd_cancel(move || {

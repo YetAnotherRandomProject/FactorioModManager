@@ -22,13 +22,23 @@ export struct ModRow {
     progress: float,
 }
 
+// Ligne de changelog. kind : 0 entrée, 1 version, 2 catégorie, 3 catégorie importante,
+// 4 entrée importante, 5 remarque.
+export struct ClLine {
+    text: string,
+    kind: int,
+    // Version hors de la plage concernée : affichée en retrait.
+    dim: bool,
+}
+
 export struct UpdRow {
     name: string,
     title: string,
     from: string,
     to: string,
     source: string,
-    changelog: string,
+    lines: [ClLine],
+    important: bool,
     checked: bool,
 }
 
@@ -150,6 +160,18 @@ global Theme {
     out property <brush> card: Palette.alternate-background;
     out property <brush> warn: #e0a030;
     out property <brush> ok: #3fb950;
+}
+
+// Affichage d'une ligne de changelog (texte lisible : 14px).
+component ChangelogText inherits Text {
+    in property <ClLine> line;
+    text: root.line.text;
+    wrap: word-wrap;
+    font-size: root.line.kind == 1 ? 16px : 14px;
+    font-weight: root.line.kind == 1 || root.line.kind == 2 || root.line.kind == 3 ? 700 : root.line.kind == 4 ? 600 : 400;
+    font-italic: root.line.kind == 5;
+    color: root.line.kind == 3 || root.line.kind == 4 ? Theme.warn : root.line.kind == 5 ? Theme.muted : Palette.foreground;
+    opacity: root.line.dim ? 0.45 : 1;
 }
 
 component ModIcon inherits Rectangle {
@@ -585,6 +607,19 @@ export component AppWindow inherits Window {
     callback upd-opt-toggle(int, bool);
     callback upd-confirm();
     callback upd-cancel();
+    callback upd-show-changelog(int);
+
+    // ---------- Changelog complet d'un mod ----------
+    in property <bool> cl-visible: false;
+    in property <bool> cl-loading: false;
+    in property <string> cl-title;
+    in property <string> cl-info;
+    in property <[ClLine]> cl-lines: [];
+    callback show-changelog(string);
+    callback cl-close();
+
+    // ---------- Modpack depuis une sauvegarde ----------
+    callback save-pack-open();
 
     // ---------- Journal ----------
     in property <string> journal-text: "";
@@ -660,6 +695,10 @@ export component AppWindow inherits Window {
     height: 100%;
     key-pressed(event) => {
         if (event.text == Key.Escape) {
+            if (root.cl-visible) {
+                root.cl-close();
+                return accept;
+            }
             if (root.upd-visible) {
                 root.upd-cancel();
                 return accept;
@@ -1057,6 +1096,12 @@ export component AppWindow inherits Window {
                                             root.open-portal(root.detail-name);
                                         }
                                     }
+                                    ActionButton {
+                                        text: "Changelog";
+                                        clicked => {
+                                            root.show-changelog(root.detail-name);
+                                        }
+                                    }
                                     if root.detail-homepage != "": ActionButton {
                                         text: "Site du mod";
                                         clicked => {
@@ -1405,10 +1450,23 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
-                        Button {
-                            text: "Depuis un serveur…";
-                            clicked => {
-                                root.server-open();
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Button {
+                                horizontal-stretch: 1;
+                                preferred-width: 10px;
+                                text: "Depuis un serveur…";
+                                clicked => {
+                                    root.server-open();
+                                }
+                            }
+                            Button {
+                                horizontal-stretch: 1;
+                                preferred-width: 10px;
+                                text: "Depuis une sauvegarde…";
+                                clicked => {
+                                    root.save-pack-open();
+                                }
                             }
                         }
                         if root.s-feat-export: Button {
@@ -2627,18 +2685,29 @@ export component AppWindow inherits Window {
                                 overflow: elide;
                                 vertical-alignment: center;
                             }
+                            if u.important: Badge {
+                                badge-width: 170px;
+                                y: 2px;
+                                text: "⚠ changements importants";
+                                bg: Theme.warn;
+                                fg: black;
+                            }
                             Text {
                                 horizontal-stretch: 0;
                                 text: u.from + "  →  " + u.to + "   (" + u.source + ")";
                                 color: Theme.muted;
                                 vertical-alignment: center;
                             }
+                            Button {
+                                horizontal-stretch: 0;
+                                text: "Changelog complet";
+                                clicked => {
+                                    root.upd-show-changelog(i);
+                                }
+                            }
                         }
-                        if u.changelog != "": Text {
-                            text: u.changelog;
-                            color: Theme.muted;
-                            font-size: 11px;
-                            wrap: word-wrap;
+                        for l in u.lines: ChangelogText {
+                            line: l;
                         }
                     }
                 }
@@ -2707,6 +2776,68 @@ export component AppWindow inherits Window {
                 enabled: !root.upd-loading && root.upd-count > 0;
                 clicked => {
                     root.upd-confirm();
+                }
+            }
+        }
+    }
+
+    // ---------- Changelog complet (au-dessus de la fenêtre des mises à jour) ----------
+    if root.cl-visible: Overlay {
+        dialog-width: 900px;
+        dialog-height: 760px;
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: root.cl-title;
+                font-size: 18px;
+                font-weight: 700;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+            if root.cl-loading: Spinner {
+                width: 22px;
+                height: 22px;
+                indeterminate: true;
+            }
+            VerticalLayout {
+                alignment: start;
+                horizontal-stretch: 0;
+                IconButton {
+                    tooltip: "Fermer (Échap)";
+                    clicked => {
+                        root.cl-close();
+                    }
+                }
+            }
+        }
+        if root.cl-info != "": Text {
+            text: root.cl-info;
+            color: Theme.muted;
+            wrap: word-wrap;
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            border-width: 1px;
+            border-color: Palette.border;
+            border-radius: 6px;
+            ListView {
+                for l in root.cl-lines: VerticalLayout {
+                    padding-left: 12px;
+                    padding-right: 16px;
+                    padding-top: l.kind == 1 ? 12px : 1px;
+                    padding-bottom: 1px;
+                    ChangelogText {
+                        line: l;
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: end;
+            ActionButton {
+                text: "Fermer";
+                clicked => {
+                    root.cl-close();
                 }
             }
         }
