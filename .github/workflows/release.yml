@@ -2,12 +2,19 @@ name: Release
 
 # Publier une version : mettre à jour `version` dans Cargo.toml, commiter, puis
 #   git tag v0.2.0 && git push origin v0.2.0
+# Pour reconstruire une release existante (plateforme en échec) avec le workflow actuel :
+#   gh workflow run release.yml -f tag=v0.2.0
 # Les installateurs sont construits et attachés à la release GitHub ; l'application
 # installée détecte la nouvelle release et propose la mise à jour.
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag existant à reconstruire (ex. v0.2.0)"
+        required: true
 
 permissions:
   contents: write
@@ -48,15 +55,18 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       TARGET_ARG: ${{ matrix.target != '' && format('--target {0}', matrix.target) || '' }}
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Check tag matches Cargo.toml version
         shell: bash
         run: |
           version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match Cargo.toml version $version"
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match Cargo.toml version $version"
             exit 1
           fi
 
@@ -93,6 +103,16 @@ jobs:
         shell: bash
         run: cargo build --release --locked $TARGET_ARG
 
+      # appimagetool refuse un AppRun non exécutable par tous ; cargo-packager le télécharge
+      # en 764 s'il est absent du cache : on le fournit d'avance en 755.
+      - name: AppRun with portable permissions
+        if: runner.os == 'Linux'
+        run: |
+          dir=~/.cache/.cargo-packager/AppImage
+          mkdir -p "$dir"
+          curl -fsSL -o "$dir/AppRun-x86_64" https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64
+          chmod 755 "$dir/AppRun-x86_64"
+
       - name: Build installer
         shell: bash
         run: cargo packager --release --formats ${{ matrix.formats }} $TARGET_ARG
@@ -124,6 +144,7 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
           files: dist/*
           fail_on_unmatched_files: true
           generate_release_notes: true
