@@ -29,6 +29,13 @@ Télécharger l'installateur de la [dernière release](https://github.com/YetAno
 
 ## Développement
 
+Le dépôt est un workspace Cargo :
+
+- `crates/fmm-desktop` : l'application de bureau (paquet `factorio-mod-manager`) ;
+- `crates/fmm-server` : le serveur manager, en cours de développement (Linux et Docker uniquement, voir [le plan](docs/server-manager/PLAN.md)).
+
+À la racine, `cargo run`, `cargo build` et `cargo test` ne visent que l'application de bureau.
+
 ```sh
 cargo run            # lancer l'application
 cargo test           # tests unitaires
@@ -37,10 +44,10 @@ cargo test -- --ignored download_real_mod   # test réseau (identifiants Factori
 
 Sous Linux : `libfontconfig1-dev libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev libwayland-dev`.
 
-Installateur local : `cargo install cargo-packager --locked`, puis `cargo build --release` et `cargo packager --release`.
+Installateur local : `cargo install cargo-packager --locked`, puis `cargo build --release` et `cargo packager -p factorio-mod-manager --release`.
 
 ## Publier une version
 
-1. Mettre à jour `version` dans `Cargo.toml` (et `Cargo.lock` via `cargo build`), commiter.
+1. Mettre à jour `version` dans la section `[workspace.package]` du `Cargo.toml` racine (et `Cargo.lock` via `cargo build`), commiter.
 2. `git tag v0.2.0 && git push origin v0.2.0`.
 3. Le workflow **Release** construit les installateurs et publie la release ; les applications installées la proposent au prochain contrôle.

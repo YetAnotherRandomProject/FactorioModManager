@@ -1,6 +1,6 @@
 name: Release
 
-# Publier une version : mettre à jour `version` dans Cargo.toml, commiter, puis
+# Publier une version : mettre à jour `version` dans [workspace.package] du Cargo.toml racine, commiter, puis
 #   git tag v0.2.0 && git push origin v0.2.0
 # Pour reconstruire une release existante (plateforme en échec) avec le workflow actuel :
 #   gh workflow run release.yml -f tag=v0.2.0
@@ -64,7 +64,7 @@ jobs:
       - name: Check tag matches Cargo.toml version
         shell: bash
         run: |
-          version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          version=$(cargo pkgid -p factorio-mod-manager | sed 's/.*[@#]//')
           if [ "v$version" != "$TAG" ]; then
             echo "::error::Tag $TAG does not match Cargo.toml version $version"
             exit 1
@@ -101,7 +101,7 @@ jobs:
 
       - name: Build
         shell: bash
-        run: cargo build --release --locked $TARGET_ARG
+        run: cargo build --release --locked -p factorio-mod-manager $TARGET_ARG
 
       # appimagetool refuse un AppRun non exécutable par tous ; cargo-packager le télécharge
       # en 764 s'il est absent du cache : on le fournit d'avance en 755.
@@ -115,7 +115,7 @@ jobs:
 
       - name: Build installer
         shell: bash
-        run: cargo packager --release --formats ${{ matrix.formats }} $TARGET_ARG
+        run: cargo packager -p factorio-mod-manager --release --formats ${{ matrix.formats }} $TARGET_ARG
 
       - uses: actions/upload-artifact@v4
         with:

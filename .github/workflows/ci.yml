@@ -36,11 +36,17 @@ jobs:
         with:
           shared-key: build
 
+      # À la racine, `cargo test` ne vise que l'app de bureau (default-members).
       - name: Tests
         run: cargo test --locked
 
       - name: Build (release)
-        run: cargo build --release --locked
+        run: cargo build --release --locked -p factorio-mod-manager
+
+      # Le serveur ne vise que Linux : sous Windows et macOS, vérifier seulement que le stub compile.
+      - name: Check workspace
+        if: runner.os != 'Linux'
+        run: cargo check --workspace --locked
 
       - name: Upload binary
         uses: actions/upload-artifact@v4
@@ -50,3 +56,18 @@ jobs:
             target/release/FactorioModManager
             target/release/FactorioModManager.exe
           if-no-files-found: error
+
+  server:
+    name: Server (Linux)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: server
+      # Sans les dépendances Slint : le serveur ne doit pas en avoir besoin.
+      - name: Tests
+        run: cargo test --locked -p fmm-server
+      - name: Build (release)
+        run: cargo build --release --locked -p fmm-server

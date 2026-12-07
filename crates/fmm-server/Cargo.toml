@@ -1,0 +1,14 @@
+[package]
+name = "fmm-server"
+version.workspace = true
+edition.workspace = true
+description = "Serveur manager Factorio : saves, modpacks et distribution des mods (Linux / Docker)"
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[[bin]]
+name = "fmm-server"
+path = "src/main.rs"
+
+[dependencies]
