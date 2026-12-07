@@ -1,0 +1,72 @@
+   0.001 2026-12-07 03:09:40; Factorio 2.1.25 (build 88022, linux64, headless, space-age)
+   0.002 Operating system: Linux
+   0.002 Program arguments: "<spike>/.cache/factorio-2.1.25/bin/x64/factorio" "--config" "<spike>/.work/saves-2.1.25/server-no-settings/config/config.ini" "--mod-directory" "<spike>/.work/saves-2.1.25/server-no-settings/mods" "--start-server" "<spike>/.work/saves-2.1.25/server-no-settings/saves/s.zip" "--server-settings" "<spike>/.work/saves-2.1.25/server-no-settings/server-settings.json" 
+   0.002 Config path: <spike>/.work/saves-2.1.25/server-no-settings/config/config.ini
+   0.003 Read data path: <spike>/.cache/factorio-2.1.25/data
+   0.003 Write data path: <spike>/.work/saves-2.1.25/server-no-settings [2495247/3814470MB]
+   0.003 Binaries path: <spike>/.cache/factorio-2.1.25/bin
+   0.009 System info: [CPU: AMD Ryzen 9 9950X3D 16-Core Processor, 32 cores, RAM: 24028 MB]
+   0.010 Environment: DISPLAY=<unset> WAYLAND_DISPLAY=<unset> DESKTOP_SESSION=<unset> XDG_SESSION_DESKTOP=<unset> XDG_CURRENT_DESKTOP=<unset> SDL_VIDEO_DRIVER=<unset> SDL_ENABLE_STEAM_SCREEN_KEYBOARD=<unset> SteamDeck=<unset> __GL_FSAA_MODE=<unset> __GL_LOG_MAX_ANISO=<unset> __GL_SYNC_TO_VBLANK=<unset> __GL_SORT_FBCONFIGS=<unset> __GL_YIELD=<unset>
+   0.036 Running in headless mode
+   0.036 Audio is disabled
+   0.037 Info ModManager.cpp:455: FeatureFlag: expansion, expansion-shaders, freezing, quality, rail-bridges, segmented-units, space-travel, spoiling
+   0.038 Loading mod settings fmm-spike-settings 1.0.0 (settings.lua)
+   0.042 Loading mod core 0.0.0 (data.lua)
+   0.052 Loading mod base 2.1.25 (data.lua)
+   0.132 Loading mod elevated-rails 2.1.25 (data.lua)
+   0.142 Loading mod fmm-spike-plain 1.0.0 (data.lua)
+   0.146 Loading mod fmm-spike-settings 1.0.0 (data.lua)
+   0.151 Loading mod recycler 2.1.25 (data.lua)
+   0.156 Loading mod quality 2.1.25 (data.lua)
+   0.160 Loading mod space-age 2.1.25 (data.lua)
+   0.279 Loading mod fmm-spike-dep 1.0.0 (data.lua)
+   0.287 Loading mod base 2.1.25 (data-updates.lua)
+   0.294 Loading mod recycler 2.1.25 (data-updates.lua)
+   0.304 Loading mod quality 2.1.25 (data-updates.lua)
+   0.310 Loading mod space-age 2.1.25 (data-updates.lua)
+   0.363 Checksum for core: 3872468720
+   0.364 Checksum of base: 139038227
+   0.364 Checksum of elevated-rails: 1429039930
+   0.364 Checksum of fmm-spike-plain: 3176921779
+   0.365 Checksum of fmm-spike-settings: 610067999
+   0.365 Checksum of recycler: 3293728126
+   0.365 Checksum of quality: 4220722184
+   0.366 Checksum of space-age: 3286692524
+   0.366 Checksum of fmm-spike-dep: 4029908934
+   0.611 Prototype list checksum: 2662849882
+   0.659 Info PlayerData.cpp:582: Local player-data.json unavailable
+   0.659 Info GlobalContext.cpp:1347: Resetting config.
+   0.660 Factorio initialised
+   0.665 Info ServerSynchronizer.cpp:22: nextHeartbeatSequenceNumber(0) initialized Synchronizer nextTickClosureTick(0).
+   0.665 Info ServerMultiplayerManager.cpp:809: updateTick(18446744073709551615) changing state from(Ready) to(PreparedToHostGame)
+   0.665 Info ServerMultiplayerManager.cpp:809: updateTick(18446744073709551615) changing state from(PreparedToHostGame) to(CreatingGame)
+   0.667 Loading map <spike>/.work/saves-2.1.25/server-no-settings/saves/s.zip: 163272 bytes.
+   1.267 Loading level.dat: 304816 bytes.
+   1.267 Info Scenario.cpp:153: Map version 2.1.25-10
+   1.279 Blueprint storage "blueprint-storage-2.dat" was not found, trying to load previous version storage "blueprint-storage.dat"
+   1.280 Loading script.dat: 1382 bytes.
+   1.314 Checksum for script __level__/control.lua: 2385776952
+   1.315 Checksum for script __fmm-spike-plain__/control.lua: 3410873108
+   1.316 Checksum for script __fmm-spike-settings__/control.lua: 630716503
+   1.316 Checksum for script __fmm-spike-dep__/control.lua: 803505279
+   1.321 Info UDPSocket.cpp:38: Opening socket at (IP ADDR:({0.0.0.0:34197}))
+   1.321 Info UDPSocket.cpp:102: Socket bound to (IP ADDR:({0.0.0.0:34197}))
+   1.321 Info UDPSocket.cpp:102: Socket bound to (IP ADDR:({[::]:34197}))
+   1.322 Hosting game at IP ADDR:({0.0.0.0:34197})
+   1.322 Info ServerMultiplayerManager.cpp:809: updateTick(0) changing state from(CreatingGame) to(InGame)
+   1.323 Error InterruptibleStdioStream.cpp:72: Got EOF on stdin; closing
+   2.400 Received SIGINT, shutting down
+   2.401 Quitting: signal.
+   2.401 Info MainLoop.cpp:447: Saving map as <spike>/.work/saves-2.1.25/server-no-settings/saves/s.zip
+   3.218 Info MainLoop.cpp:458: Saving progress: 0.510204%
+   3.219 Info MainLoop.cpp:458: Saving progress: 100.000000%
+   3.233 Info ServerMultiplayerManager.cpp:120: Disconnecting multiplayer connection.
+   3.233 Info ServerMultiplayerManager.cpp:809: updateTick(0) changing state from(InGame) to(DisconnectingScheduled)
+   3.267 Info ServerMultiplayerManager.cpp:809: updateTick(0) changing state from(DisconnectingScheduled) to(Disconnecting)
+   3.301 Info ServerMultiplayerManager.cpp:809: updateTick(0) changing state from(Disconnecting) to(Disconnected)
+   3.301 Info ServerMultiplayerManager.cpp:147: Quitting multiplayer connection.
+   3.302 Info ServerMultiplayerManager.cpp:809: updateTick(0) changing state from(Disconnected) to(Closed)
+   3.302 Info ServerMultiplayerManager.cpp:167: Deleting active scenario (global = true).
+   3.725 Info UDPSocket.cpp:261: Closing socket
+   3.726 Info UDPSocket.cpp:291: Socket closed
+   3.785 Goodbye

@@ -1,0 +1,50 @@
+=== --start-server saves/_autosave1.zip
+--- au demarrage
+_autosave1.zip size=767126 mtime=2026-12-07 02:50:49.239 zip=ok
+main.zip size=767126 mtime=2026-12-07 01:50:49.245 zip=ok
+--- apres /server-save
+_autosave1.zip size=769808 mtime=2026-12-07 02:50:52.251 zip=ok
+main.zip size=767126 mtime=2026-12-07 01:50:49.245 zip=ok
+51:   2.957 Info AppManager.cpp:424: Saving game as <wd>/autosave/saves/_autosave1.zip
+52:   3.007 Info AppManagerStates.cpp:2131: Saving finished
+--- apres la 1re autosave
+_autosave1.zip size=769727 mtime=2026-12-07 02:51:50.152 zip=ok
+_autosave2.zip size=769686 mtime=2026-12-07 02:52:50.185 zip=ok
+main.zip size=767126 mtime=2026-12-07 01:50:49.245 zip=ok
+3:   0.000 Program arguments: "<install>/bin/x64/factorio" "--config" "<wd>/autosave/config/config.ini" "--server-settings" "<wd>/autosave/server-settings.json" "--port" "34197" "--console-log" "<wd>/autosave/console.log" "--rcon-port" "27110" "--rcon-password" <private> "--start-server" "<wd>/autosave/saves/_autosave1.zip" 
+4:   0.000 Config path: <wd>/autosave/config/config.ini
+6:   0.000 Write data path: <wd>/autosave [710959/1031018MB]
+36:   0.755 Loading map <wd>/autosave/saves/_autosave1.zip: 767126 bytes.
+51:   2.957 Info AppManager.cpp:424: Saving game as <wd>/autosave/saves/_autosave1.zip
+52:   3.007 Info AppManagerStates.cpp:2131: Saving finished
+53:  60.871 Info AppManager.cpp:335: Saving to _autosave1 (blocking).
+54:  60.905 Info AppManagerStates.cpp:2131: Saving finished
+55: 120.902 Info AppManager.cpp:335: Saving to _autosave2 (blocking).
+56: 120.952 Info AppManagerStates.cpp:2131: Saving finished
+--- apres SIGINT (code 0)
+_autosave1.zip size=769641 mtime=2026-12-07 02:53:26.147 zip=ok
+_autosave2.zip size=769686 mtime=2026-12-07 02:52:50.185 zip=ok
+main.zip size=767126 mtime=2026-12-07 01:50:49.245 zip=ok
+ 156.864 Received SIGINT, shutting down
+ 156.864 Quitting: signal.
+ 156.864 Info MainLoop.cpp:447: Saving map as <wd>/autosave/saves/_autosave1.zip
+ 156.877 Info MainLoop.cpp:458: Saving progress: 0.250000%
+ 156.890 Info MainLoop.cpp:458: Saving progress: 100.000000%
+ 156.899 Info ServerMultiplayerManager.cpp:120: Disconnecting multiplayer connection.
+ 156.899 Info ServerMultiplayerManager.cpp:809: updateTick(9356) changing state from(InGame) to(DisconnectingScheduled)
+ 156.932 Info ServerMultiplayerManager.cpp:809: updateTick(9356) changing state from(DisconnectingScheduled) to(Disconnecting)
+ 156.966 Info ServerMultiplayerManager.cpp:809: updateTick(9356) changing state from(Disconnecting) to(Disconnected)
+ 156.966 Info ServerMultiplayerManager.cpp:147: Quitting multiplayer connection.
+ 156.966 Info ServerMultiplayerManager.cpp:809: updateTick(9356) changing state from(Disconnected) to(Closed)
+ 156.966 Info ServerMultiplayerManager.cpp:167: Deleting active scenario (global = true).
+ 157.217 Info UDPSocket.cpp:261: Closing socket
+ 157.217 Info UDPSocket.cpp:291: Socket closed
+ 157.289 Goodbye
+
+=== --start-server-load-latest (echec (wait_line=2 : 1 = delai depasse, 2 = jeu termine)) ; mtimes : _autosave2 -1h, main -2h, b -3h, c.tmp.zip -30min (zip vide)
+3:   0.000 Program arguments: "<install>/bin/x64/factorio" "--config" "<wd>/load-latest/config/config.ini" "--server-settings" "<wd>/load-latest/server-settings.json" "--port" "34197" "--console-log" "<wd>/load-latest/console.log" "--rcon-port" "27110" "--rcon-password" <private> "--start-server-load-latest" 
+4:   0.000 Config path: <wd>/load-latest/config/config.ini
+6:   0.000 Write data path: <wd>/load-latest [711048/1031018MB]
+36:   0.665 Loading map <wd>/load-latest/saves/c.tmp.zip
+37:   0.665 Error ServerMultiplayerManager.cpp:85: MultiplayerManager failed: "Opening zip <wd>/load-latest/saves/c.tmp.zip failed: I/O error"
+code de sortie : 1

@@ -1,0 +1,12 @@
+   0.001 2026-12-07 03:06:59; Factorio 2.0.77 (build 84539, linux64, headless, space-age)
+   0.002 Operating system: Linux
+   0.002 Program arguments: "<spike>/.cache/factorio-2.0.77/bin/x64/factorio" "--config" "<spike>/.work/saves-2.0.77/compat-2.1/config/config.ini" "--mod-directory" "<spike>/.work/saves-2.0.77/compat-2.1/mods" "--map-gen-settings" "<spike>/.work/saves-2.0.77/map-gen-settings.json" "--create" "<spike>/.work/saves-2.0.77/compat-2.1/saves/s.zip" 
+   0.002 Config path: <spike>/.work/saves-2.0.77/compat-2.1/config/config.ini
+   0.003 Read data path: <spike>/.cache/factorio-2.0.77/data
+   0.003 Write data path: <spike>/.work/saves-2.0.77/compat-2.1 [2495445/3814470MB]
+   0.004 Binaries path: <spike>/.cache/factorio-2.0.77/bin
+   0.011 System info: [CPU: AMD Ryzen 9 9950X3D 16-Core Processor, 32 cores, RAM: 24028 MB]
+   0.011 Environment: DISPLAY=<unset> WAYLAND_DISPLAY=<unset> DESKTOP_SESSION=<unset> XDG_SESSION_DESKTOP=<unset> XDG_CURRENT_DESKTOP=<unset> SDL_VIDEODRIVER=<unset> __GL_FSAA_MODE=<unset> __GL_LOG_MAX_ANISO=<unset> __GL_SYNC_TO_VBLANK=<unset> __GL_SORT_FBCONFIGS=<unset> __GL_YIELD=<unset>
+   0.033 Error Util.cpp:81: Failed to load mod "fmm-spike-plain": 
+• fmm-spike-plain
+    • Incompatible Factorio version (current: 2.0, required: 2.1)

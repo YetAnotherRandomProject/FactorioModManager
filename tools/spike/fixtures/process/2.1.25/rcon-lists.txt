@@ -1,0 +1,29 @@
+>>> /whitelist get
+Whitelisted players: alice
+>>> /whitelist add bob
+Added bob to the whitelist.
+>>> /whitelist remove alice
+Removed alice from the whitelist.
+>>> /whitelist get
+Whitelisted players: bob
+>>> /whitelist enable
+>>> /whitelist disable
+>>> /whitelist
+Invalid parameter
+<enable/disable/add/remove/get/clear> <player> - Enables, disables, adds or removes a player from the whitelist, where only whitelisted players can join the game. Enter nothing for 'player' when using 'get' to print a list of all whitelisted players.
+>>> /ban carol griefing de test
+Added carol to the banlist.
+>>> /bans
+Banned players: carol and mallory
+>>> /unban mallory
+Unbanned mallory.
+>>> /bans
+Banned players: carol
+>>> /kick carol
+Player carol doesn't exist.
+>>> /promote dave
+>>> /admins
+>>> /demote admin1
+>>> /admins
+>>> /purge carol
+Player carol doesn't exist.

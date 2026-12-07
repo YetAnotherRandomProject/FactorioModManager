@@ -1,0 +1,401 @@
+# saves.sh : Factorio 2.0.77 (Version: 2.0.77 (build 84539, linux64, headless))
+mods integres (hors core/base) : elevated-rails quality space-age 
+
+## compat factorio_version
+factorio_version "2.1" sur 2.0.77 : rc=1 ;  0.033 Error Util.cpp:81: Failed to load mod "fmm-spike-plain": • fmm-spike-plain • Incompatible Factorio version (current: 2.0, required: 2.1) 
+
+## --create (en-tete, CRC, reglages)
+create-default-sa: rc=0
+  level.dat0: version=2.0.77 zlib_streams=1 mods=[base@2.0.77#1879415942 elevated-rails@2.0.77#70351106 fmm-spike-plain@1.0.0#3176921779 fmm-spike-settings@1.0.0#610067999 quality@2.0.77#1142589254 space-age@2.0.77#1510664043 fmm-spike-dep@1.0.0#4029908934] u32=2300829120 startup={"fmm-spike-flag": false, "fmm-spike-mode": "normal", "fmm-spike-mult": 1}
+  checksums stdout: {"base":1879415942,"elevated-rails":70351106,"fmm-spike-plain":3176921779,"fmm-spike-settings":610067999,"quality":1142589254,"space-age":1510664043,"fmm-spike-dep":4029908934}
+  mod-settings.dat ecrit par le jeu: {"runtime-global.fmm-spike-rt": 5, "startup.fmm-spike-flag": false, "startup.fmm-spike-mode": "normal", "startup.fmm-spike-mult": 1}
+create-custom-sa: rc=0
+  level.dat0: version=2.0.77 zlib_streams=1 mods=[base@2.0.77#1879415942 elevated-rails@2.0.77#70351106 fmm-spike-plain@1.0.0#3176921779 fmm-spike-settings@1.0.0#610067999 quality@2.0.77#1142589254 space-age@2.0.77#1510664043 fmm-spike-dep@1.0.0#4029908934] u32=973324044 startup={"fmm-spike-flag": true, "fmm-spike-mode": "fast", "fmm-spike-mult": 3}
+  checksums stdout: {"base":1879415942,"elevated-rails":70351106,"fmm-spike-plain":3176921779,"fmm-spike-settings":610067999,"quality":1142589254,"space-age":1510664043,"fmm-spike-dep":4029908934}
+  CRC fmm-spike-settings defaut=610067999 modifie=610067999
+  CRC fmm-spike-dep      defaut=4029908934 modifie=4029908934
+  CRC base               defaut=1879415942 modifie=1879415942
+create-default-nosa: rc=0
+  level.dat0: version=2.0.77 zlib_streams=1 mods=[base@2.0.77#1879415942 fmm-spike-plain@1.0.0#3176921779 fmm-spike-settings@1.0.0#610067999 fmm-spike-dep@1.0.0#4029908934] u32=2300829120 startup={"fmm-spike-flag": false, "fmm-spike-mode": "normal", "fmm-spike-mult": 1}
+  checksums stdout: {"base":1879415942,"fmm-spike-plain":3176921779,"fmm-spike-settings":610067999,"fmm-spike-dep":4029908934}
+create-custom-nosa: rc=0
+  level.dat0: version=2.0.77 zlib_streams=1 mods=[base@2.0.77#1879415942 fmm-spike-plain@1.0.0#3176921779 fmm-spike-settings@1.0.0#610067999 fmm-spike-dep@1.0.0#4029908934] u32=973324044 startup={"fmm-spike-flag": true, "fmm-spike-mode": "fast", "fmm-spike-mult": 3}
+  checksums stdout: {"base":1879415942,"fmm-spike-plain":3176921779,"fmm-spike-settings":610067999,"fmm-spike-dep":4029908934}
+
+## decoupage de level.dat (grande carte, sans mods)
+split: rc=0 entrees: level-init.dat deflated 1523966->671048 zlib=- inflate=-, level.dat0 stored 452920->452920 zlib=1 inflate=1048576, level.dat1 stored 218721->218721 zlib=1 inflate=475636, level.datmetadata deflated 8->7 zlib=- inflate=-
+  level.dat0: flux zlib=1 [{'compressed': 452920, 'inflated': 1048576}]
+  level-init.dat: flux zlib=0 []
+
+## sensibilite du CRC (base : create-default-nosa)
+variante               mod                  crc_reference crc_variante script control.lua (ref -> variante)
+  (sha1 zip reference f566dd7b1782, rezip fee1fda7d1a2)
+data-lua               fmm-spike-plain      3176921779   149381549    3410873108 -> 3410873108  CRC CHANGE
+control-lua            fmm-spike-plain      3176921779   3176921779   3410873108 -> 1153103678 
+new-lua-file           fmm-spike-plain      3176921779   3176921779   3410873108 -> 3410873108 
+locale                 fmm-spike-plain      3176921779   3176921779   3410873108 -> 3410873108 
+changelog              fmm-spike-plain      3176921779   3176921779   3410873108 -> 3410873108 
+info-description       fmm-spike-plain      3176921779   3176921779   3410873108 -> 3410873108 
+version-1.1.0          fmm-spike-plain      3176921779   3176921779   3410873108 -> 3410873108 
+unpacked-dir           fmm-spike-plain      3176921779   3176921779   3410873108 -> 3410873108 
+rezip-stored           fmm-spike-plain      3176921779   3176921779   3410873108 -> 3410873108 
+settings-lua           fmm-spike-settings   610067999    1724094346   630716503 -> 630716503  CRC CHANGE
+  reglages startup modifies (create-custom-nosa) : fmm-spike-settings 610067999 -> 610067999, fmm-spike-dep 4029908934 -> 4029908934
+  Space Age actif vs inactif : base 1879415942 / 1879415942, fmm-spike-dep 4029908934 / 4029908934
+
+## --dump-data (reglages modifies, Space Age actif)
+dump-data: rc=0 duree=1.7 s
+  checksums stdout: {"base":1879415942,"elevated-rails":70351106,"fmm-spike-plain":3176921779,"fmm-spike-settings":610067999,"quality":1142589254,"space-age":1510664043,"fmm-spike-dep":4029908934}
+  identiques a create-custom-sa: oui
+  fichiers script-output/: script-output/data-raw-dump.json (27795491 octets) script-output/mod-settings-dump.json (987 octets) 
+  lignes 'Checksum of' : stdout=7 stderr=0 ; stderr total=0 lignes
+  { "top_level_types": 251, "iron-chest.inventory_size (32 x fmm-spike-mult)": 96, "transport-belt.speed (0.0625 si mode=fast)": 0.0625, "item fmm-spike-widget present": true, "item fmm-spike-gadget present": true, "type space-platform-starter-pack present (Space Age)": true, "taille_octets": 27795491}
+
+## --sync-mods <save>
+sync-custom-sa-sans-mod-settings: avant: mod-list={'base': True, 'elevated-rails': True, 'quality': True, 'space-age': True, 'fmm-spike-settings': True, 'fmm-spike-dep': True, 'fmm-spike-plain': True}
+  avant: pas de mod-settings.dat
+  rc=0
+  |    0.001 2026-12-07 03:07:50; Factorio 2.0.77 (build 84539, linux64, headless, space-age)
+  |    0.032 Info ModManager.cpp:449: FeatureFlag expansion-shaders = true
+  |    0.032 Info ModManager.cpp:449: FeatureFlag freezing = true
+  |    0.033 Info ModManager.cpp:449: FeatureFlag quality = true
+  |    0.033 Info ModManager.cpp:449: FeatureFlag rail-bridges = true
+  |    0.033 Info ModManager.cpp:449: FeatureFlag segmented-units = true
+  |    0.033 Info ModManager.cpp:449: FeatureFlag space-travel = true
+  |    0.034 Info ModManager.cpp:449: FeatureFlag spoiling = true
+  |    0.035 Loading mod settings fmm-spike-settings 1.0.0 (settings.lua)
+  |    0.124 Loading mod fmm-spike-plain 1.0.0 (data.lua)
+  |    0.130 Loading mod fmm-spike-settings 1.0.0 (data.lua)
+  |    0.241 Loading mod fmm-spike-dep 1.0.0 (data.lua)
+  |    0.314 Checksum for core: 4187927925
+  |    0.315 Checksum of base: 1879415942
+  |    0.315 Checksum of elevated-rails: 70351106
+  |    0.315 Checksum of fmm-spike-plain: 3176921779
+  |    0.316 Checksum of fmm-spike-settings: 610067999
+  |    0.316 Checksum of quality: 1142589254
+  |    0.316 Checksum of space-age: 1510664043
+  |    0.316 Checksum of fmm-spike-dep: 4029908934
+  |    0.585 Prototype list checksum: 1685517060
+  |    0.629 Info PlayerData.cpp:66: Local player-data.json unavailable
+  |    0.630 Info PlayerData.cpp:71: Cloud player-data.json unavailable
+  |    0.632 Info GlobalContext.cpp:1300: Resetting config.
+  |    0.633 Factorio initialised
+  | Mods synced
+  |    0.707 Goodbye
+  apres: mod-list={'base': True, 'elevated-rails': True, 'quality': True, 'space-age': True, 'fmm-spike-dep': True, 'fmm-spike-plain': True, 'fmm-spike-settings': True}
+  apres: mod-settings={"runtime-global.fmm-spike-rt": 5, "startup.fmm-spike-flag": true, "startup.fmm-spike-mode": "fast", "startup.fmm-spike-mult": 3}
+  fichiers mods/ apres: fmm-spike-dep_1.0.0.zip fmm-spike-plain_1.0.0.zip fmm-spike-settings_1.0.0.zip mod-list.json mod-settings.dat 
+sync-custom-sa-avec-mod-settings-defaut: avant: mod-list={'base': True, 'elevated-rails': True, 'quality': True, 'space-age': True, 'fmm-spike-settings': True, 'fmm-spike-dep': True, 'fmm-spike-plain': True}
+  avant: mod-settings={"runtime-global.fmm-spike-rt": 5, "startup.fmm-spike-flag": false, "startup.fmm-spike-mode": "normal", "startup.fmm-spike-mult": 1}
+  rc=0
+  |    0.001 2026-12-07 03:07:51; Factorio 2.0.77 (build 84539, linux64, headless, space-age)
+  |    0.035 Info ModManager.cpp:449: FeatureFlag expansion-shaders = true
+  |    0.036 Info ModManager.cpp:449: FeatureFlag freezing = true
+  |    0.036 Info ModManager.cpp:449: FeatureFlag quality = true
+  |    0.036 Info ModManager.cpp:449: FeatureFlag rail-bridges = true
+  |    0.036 Info ModManager.cpp:449: FeatureFlag segmented-units = true
+  |    0.037 Info ModManager.cpp:449: FeatureFlag space-travel = true
+  |    0.037 Info ModManager.cpp:449: FeatureFlag spoiling = true
+  |    0.038 Loading mod settings fmm-spike-settings 1.0.0 (settings.lua)
+  |    0.142 Loading mod fmm-spike-plain 1.0.0 (data.lua)
+  |    0.147 Loading mod fmm-spike-settings 1.0.0 (data.lua)
+  |    0.252 Loading mod fmm-spike-dep 1.0.0 (data.lua)
+  |    0.330 Checksum for core: 4187927925
+  |    0.330 Checksum of base: 1879415942
+  |    0.331 Checksum of elevated-rails: 70351106
+  |    0.331 Checksum of fmm-spike-plain: 3176921779
+  |    0.331 Checksum of fmm-spike-settings: 610067999
+  |    0.331 Checksum of quality: 1142589254
+  |    0.332 Checksum of space-age: 1510664043
+  |    0.332 Checksum of fmm-spike-dep: 4029908934
+  |    0.552 Prototype list checksum: 1685517060
+  |    0.619 Info PlayerData.cpp:66: Local player-data.json unavailable
+  |    0.619 Info PlayerData.cpp:71: Cloud player-data.json unavailable
+  |    0.623 Info GlobalContext.cpp:1300: Resetting config.
+  |    0.624 Factorio initialised
+  | Mods synced
+  |    0.702 Goodbye
+  apres: mod-list={'base': True, 'elevated-rails': True, 'quality': True, 'space-age': True, 'fmm-spike-dep': True, 'fmm-spike-plain': True, 'fmm-spike-settings': True}
+  apres: mod-settings={"runtime-global.fmm-spike-rt": 5, "startup.fmm-spike-flag": true, "startup.fmm-spike-mode": "fast", "startup.fmm-spike-mult": 3}
+  fichiers mods/ apres: fmm-spike-dep_1.0.0.zip fmm-spike-plain_1.0.0.zip fmm-spike-settings_1.0.0.zip mod-list.json mod-settings.dat 
+sync-custom-nosa-dlc-actifs: avant: mod-list={'base': True, 'elevated-rails': True, 'quality': True, 'space-age': True, 'fmm-spike-settings': True, 'fmm-spike-dep': True, 'fmm-spike-plain': True}
+  avant: pas de mod-settings.dat
+  rc=0
+  |    0.001 2026-12-07 03:07:52; Factorio 2.0.77 (build 84539, linux64, headless, space-age)
+  |    0.037 Info ModManager.cpp:449: FeatureFlag expansion-shaders = true
+  |    0.037 Info ModManager.cpp:449: FeatureFlag freezing = true
+  |    0.037 Info ModManager.cpp:449: FeatureFlag quality = true
+  |    0.038 Info ModManager.cpp:449: FeatureFlag rail-bridges = true
+  |    0.038 Info ModManager.cpp:449: FeatureFlag segmented-units = true
+  |    0.038 Info ModManager.cpp:449: FeatureFlag space-travel = true
+  |    0.039 Info ModManager.cpp:449: FeatureFlag spoiling = true
+  |    0.040 Loading mod settings fmm-spike-settings 1.0.0 (settings.lua)
+  |    0.145 Loading mod fmm-spike-plain 1.0.0 (data.lua)
+  |    0.150 Loading mod fmm-spike-settings 1.0.0 (data.lua)
+  |    0.273 Loading mod fmm-spike-dep 1.0.0 (data.lua)
+  |    0.357 Checksum for core: 4187927925
+  |    0.358 Checksum of base: 1879415942
+  |    0.358 Checksum of elevated-rails: 70351106
+  |    0.358 Checksum of fmm-spike-plain: 3176921779
+  |    0.359 Checksum of fmm-spike-settings: 610067999
+  |    0.359 Checksum of quality: 1142589254
+  |    0.359 Checksum of space-age: 1510664043
+  |    0.359 Checksum of fmm-spike-dep: 4029908934
+  |    0.649 Prototype list checksum: 1685517060
+  |    0.701 Info PlayerData.cpp:66: Local player-data.json unavailable
+  |    0.701 Info PlayerData.cpp:71: Cloud player-data.json unavailable
+  |    0.704 Info GlobalContext.cpp:1300: Resetting config.
+  |    0.704 Factorio initialised
+  | Mods synced
+  |    0.777 Goodbye
+  apres: mod-list={'base': True, 'elevated-rails': False, 'quality': False, 'space-age': False, 'fmm-spike-dep': True, 'fmm-spike-plain': True, 'fmm-spike-settings': True}
+  apres: mod-settings={"runtime-global.fmm-spike-rt": 5, "startup.fmm-spike-flag": true, "startup.fmm-spike-mode": "fast", "startup.fmm-spike-mult": 3}
+  fichiers mods/ apres: fmm-spike-dep_1.0.0.zip fmm-spike-plain_1.0.0.zip fmm-spike-settings_1.0.0.zip mod-list.json mod-settings.dat 
+sync-mod-manquant: avant: mod-list={'base': True, 'elevated-rails': True, 'quality': True, 'space-age': True, 'fmm-spike-settings': True, 'fmm-spike-dep': True}
+  avant: pas de mod-settings.dat
+  rc=0
+  |    0.001 2026-12-07 03:07:53; Factorio 2.0.77 (build 84539, linux64, headless, space-age)
+  |    0.031 Info ModManager.cpp:449: FeatureFlag expansion-shaders = true
+  |    0.032 Info ModManager.cpp:449: FeatureFlag freezing = true
+  |    0.032 Info ModManager.cpp:449: FeatureFlag quality = true
+  |    0.032 Info ModManager.cpp:449: FeatureFlag rail-bridges = true
+  |    0.033 Info ModManager.cpp:449: FeatureFlag segmented-units = true
+  |    0.033 Info ModManager.cpp:449: FeatureFlag space-travel = true
+  |    0.033 Info ModManager.cpp:449: FeatureFlag spoiling = true
+  |    0.034 Loading mod settings fmm-spike-settings 1.0.0 (settings.lua)
+  |    0.128 Loading mod fmm-spike-settings 1.0.0 (data.lua)
+  |    0.235 Loading mod fmm-spike-dep 1.0.0 (data.lua)
+  |    0.317 Checksum for core: 4187927925
+  |    0.318 Checksum of base: 1879415942
+  |    0.318 Checksum of elevated-rails: 70351106
+  |    0.318 Checksum of fmm-spike-settings: 610067999
+  |    0.319 Checksum of quality: 1142589254
+  |    0.319 Checksum of space-age: 1510664043
+  |    0.320 Checksum of fmm-spike-dep: 4029908934
+  |    0.525 Prototype list checksum: 3174634852
+  |    0.572 Info PlayerData.cpp:66: Local player-data.json unavailable
+  |    0.573 Info PlayerData.cpp:71: Cloud player-data.json unavailable
+  |    0.575 Info GlobalContext.cpp:1300: Resetting config.
+  |    0.576 Factorio initialised
+  |    0.586 Info HttpSharedState.cpp:57: Downloading https://mods.factorio.com/api/mods?page_size=max&full=true&lang=en
+  | Mods synced
+  |    0.842 Goodbye
+  apres: mod-list={'base': True, 'elevated-rails': True, 'quality': True, 'space-age': True, 'fmm-spike-dep': True, 'fmm-spike-settings': True, 'fmm-spike-plain': False}
+  apres: mod-settings={"runtime-global.fmm-spike-rt": 5, "startup.fmm-spike-flag": true, "startup.fmm-spike-mode": "fast", "startup.fmm-spike-mult": 3}
+  fichiers mods/ apres: fmm-spike-dep_1.0.0.zip fmm-spike-settings_1.0.0.zip mod-list.json mod-settings.dat 
+sync-autre-version: avant: mod-list={'base': True, 'elevated-rails': True, 'quality': True, 'space-age': True, 'fmm-spike-settings': True, 'fmm-spike-dep': True, 'fmm-spike-plain': True}
+  avant: pas de mod-settings.dat
+  rc=0
+  |    0.001 2026-12-07 03:07:54; Factorio 2.0.77 (build 84539, linux64, headless, space-age)
+  |    0.033 Info ModManager.cpp:449: FeatureFlag expansion-shaders = true
+  |    0.033 Info ModManager.cpp:449: FeatureFlag freezing = true
+  |    0.034 Info ModManager.cpp:449: FeatureFlag quality = true
+  |    0.034 Info ModManager.cpp:449: FeatureFlag rail-bridges = true
+  |    0.034 Info ModManager.cpp:449: FeatureFlag segmented-units = true
+  |    0.034 Info ModManager.cpp:449: FeatureFlag space-travel = true
+  |    0.035 Info ModManager.cpp:449: FeatureFlag spoiling = true
+  |    0.036 Loading mod settings fmm-spike-settings 1.0.0 (settings.lua)
+  |    0.131 Loading mod fmm-spike-plain 1.1.0 (data.lua)
+  |    0.136 Loading mod fmm-spike-settings 1.0.0 (data.lua)
+  |    0.242 Loading mod fmm-spike-dep 1.0.0 (data.lua)
+  |    0.329 Checksum for core: 4187927925
+  |    0.329 Checksum of base: 1879415942
+  |    0.330 Checksum of elevated-rails: 70351106
+  |    0.330 Checksum of fmm-spike-plain: 3176921779
+  |    0.330 Checksum of fmm-spike-settings: 610067999
+  |    0.331 Checksum of quality: 1142589254
+  |    0.331 Checksum of space-age: 1510664043
+  |    0.331 Checksum of fmm-spike-dep: 4029908934
+  |    0.624 Prototype list checksum: 1685517060
+  |    0.687 Info PlayerData.cpp:66: Local player-data.json unavailable
+  |    0.687 Info PlayerData.cpp:71: Cloud player-data.json unavailable
+  |    0.690 Info GlobalContext.cpp:1300: Resetting config.
+  |    0.691 Factorio initialised
+  | Mods synced
+  |    0.771 Goodbye
+  apres: mod-list={'base': True, 'elevated-rails': True, 'quality': True, 'space-age': True, 'fmm-spike-dep': True, 'fmm-spike-plain': True, 'fmm-spike-settings': True}
+  apres: mod-settings={"runtime-global.fmm-spike-rt": 5, "startup.fmm-spike-flag": true, "startup.fmm-spike-mode": "fast", "startup.fmm-spike-mult": 3}
+  fichiers mods/ apres: fmm-spike-dep_1.0.0.zip fmm-spike-plain_1.1.0.zip fmm-spike-settings_1.0.0.zip mod-list.json mod-settings.dat 
+sync-mods-desactives: avant: mod-list={'base': True, 'elevated-rails': True, 'quality': True, 'space-age': True, 'fmm-spike-settings': False, 'fmm-spike-dep': False, 'fmm-spike-plain': False}
+  avant: pas de mod-settings.dat
+  rc=0
+  |    0.001 2026-12-07 03:07:55; Factorio 2.0.77 (build 84539, linux64, headless, space-age)
+  |    0.034 Info ModManager.cpp:449: FeatureFlag expansion-shaders = true
+  |    0.035 Info ModManager.cpp:449: FeatureFlag freezing = true
+  |    0.035 Info ModManager.cpp:449: FeatureFlag quality = true
+  |    0.035 Info ModManager.cpp:449: FeatureFlag rail-bridges = true
+  |    0.035 Info ModManager.cpp:449: FeatureFlag segmented-units = true
+  |    0.036 Info ModManager.cpp:449: FeatureFlag space-travel = true
+  |    0.036 Info ModManager.cpp:449: FeatureFlag spoiling = true
+  |    0.322 Checksum for core: 4187927925
+  |    0.322 Checksum of base: 1879415942
+  |    0.323 Checksum of elevated-rails: 70351106
+  |    0.323 Checksum of quality: 1142589254
+  |    0.323 Checksum of space-age: 1510664043
+  |    0.531 Prototype list checksum: 3295867752
+  |    0.578 Info PlayerData.cpp:66: Local player-data.json unavailable
+  |    0.578 Info PlayerData.cpp:71: Cloud player-data.json unavailable
+  |    0.581 Info GlobalContext.cpp:1300: Resetting config.
+  |    0.581 Factorio initialised
+  | Mods synced
+  |    0.650 Goodbye
+  apres: mod-list={'base': True, 'elevated-rails': True, 'quality': True, 'space-age': True, 'fmm-spike-dep': True, 'fmm-spike-plain': True, 'fmm-spike-settings': True}
+  apres: mod-settings={"startup.fmm-spike-flag": true, "startup.fmm-spike-mode": "fast", "startup.fmm-spike-mult": 3}
+  fichiers mods/ apres: fmm-spike-dep_1.0.0.zip fmm-spike-plain_1.0.0.zip fmm-spike-settings_1.0.0.zip mod-list.json mod-settings.dat 
+
+## --start-server (save create-custom-sa sauf mention)
+server-conforme: etat=ingame rc=0
+  checksums stdout: {"base":1879415942,"elevated-rails":70351106,"fmm-spike-plain":3176921779,"fmm-spike-settings":610067999,"quality":1142589254,"space-age":1510664043,"fmm-spike-dep":4029908934}
+  |    0.002 Program arguments: "<spike>/.cache/factorio-2.0.77/bin/x64/factorio" "--config" "<spike>/.work/saves-2.0.77/server-match/config/config.ini" "--mod-directory" "<spike>/.work/saves-2.0.77/server-match/mods" "--start-server" "<spike>/.work/saves-2.0.77/server-match/saves/s.zip" "--server-settings" "<spike>/.work/saves-2.0.77/server-match/server-settings.json" 
+  |    0.037 Loading mod settings fmm-spike-settings 1.0.0 (settings.lua)
+  |    0.148 Loading mod fmm-spike-plain 1.0.0 (data.lua)
+  |    0.153 Loading mod fmm-spike-settings 1.0.0 (data.lua)
+  |    0.260 Loading mod fmm-spike-dep 1.0.0 (data.lua)
+  |    0.733 Loading map <spike>/.work/saves-2.0.77/server-match/saves/s.zip: 161268 bytes.
+  |    1.401 Hosting game at IP ADDR:({0.0.0.0:34197})
+  |    1.402 Error InterruptibleStdioStream.cpp:55: Got EOF on stdin; closing
+  |    2.404 Quitting: signal.
+  |    2.404 Info MainLoop.cpp:437: Saving map as <spike>/.work/saves-2.0.77/server-match/saves/s.zip
+  |    3.265 Info MainLoop.cpp:448: Saving progress: 0.510204%
+  |    3.266 Info MainLoop.cpp:448: Saving progress: 100.000000%
+  |    3.349 Info ServerMultiplayerManager.cpp:146: Quitting multiplayer connection.
+  |    3.856 Goodbye
+  apres arret: level.dat0: version=2.0.77 zlib_streams=1 mods=[base@2.0.77#1879415942 elevated-rails@2.0.77#70351106 fmm-spike-plain@1.0.0#3176921779 fmm-spike-settings@1.0.0#610067999 quality@2.0.77#1142589254 space-age@2.0.77#1510664043 fmm-spike-dep@1.0.0#4029908934] u32=973324044 startup={"fmm-spike-flag": true, "fmm-spike-mode": "fast", "fmm-spike-mult": 3}
+  apres arret: level-init.dat: version=2.0.77 zlib_streams=0 mods=[base@2.0.77#1879415942 elevated-rails@2.0.77#70351106 fmm-spike-plain@1.0.0#3176921779 fmm-spike-settings@1.0.0#610067999 quality@2.0.77#1142589254 space-age@2.0.77#1510664043 fmm-spike-dep@1.0.0#4029908934] u32=973324044 startup={"fmm-spike-flag": true, "fmm-spike-mode": "fast", "fmm-spike-mult": 3}
+  mod-settings.dat apres: {"runtime-global.fmm-spike-rt": 42, "startup.fmm-spike-flag": true, "startup.fmm-spike-mode": "fast", "startup.fmm-spike-mult": 3}
+server-reglages-defaut: etat=ingame rc=0
+  checksums stdout: {"base":1879415942,"elevated-rails":70351106,"fmm-spike-plain":3176921779,"fmm-spike-settings":610067999,"quality":1142589254,"space-age":1510664043,"fmm-spike-dep":4029908934}
+  |    0.002 Program arguments: "<spike>/.cache/factorio-2.0.77/bin/x64/factorio" "--config" "<spike>/.work/saves-2.0.77/server-default-settings/config/config.ini" "--mod-directory" "<spike>/.work/saves-2.0.77/server-default-settings/mods" "--start-server" "<spike>/.work/saves-2.0.77/server-default-settings/saves/s.zip" "--server-settings" "<spike>/.work/saves-2.0.77/server-default-settings/server-settings.json" 
+  |    0.003 Config path: <spike>/.work/saves-2.0.77/server-default-settings/config/config.ini
+  |    0.004 Write data path: <spike>/.work/saves-2.0.77/server-default-settings [2495349/3814470MB]
+  |    0.038 Loading mod settings fmm-spike-settings 1.0.0 (settings.lua)
+  |    0.128 Loading mod fmm-spike-plain 1.0.0 (data.lua)
+  |    0.132 Loading mod fmm-spike-settings 1.0.0 (data.lua)
+  |    0.233 Loading mod fmm-spike-dep 1.0.0 (data.lua)
+  |    0.581 Loading map <spike>/.work/saves-2.0.77/server-default-settings/saves/s.zip: 161268 bytes.
+  |    1.228 Hosting game at IP ADDR:({0.0.0.0:34197})
+  |    1.229 Error InterruptibleStdioStream.cpp:55: Got EOF on stdin; closing
+  |    2.399 Quitting: signal.
+  |    2.399 Info MainLoop.cpp:437: Saving map as <spike>/.work/saves-2.0.77/server-default-settings/saves/s.zip
+  |    3.233 Info MainLoop.cpp:448: Saving progress: 0.510204%
+  |    3.234 Info MainLoop.cpp:448: Saving progress: 100.000000%
+  |    3.317 Info ServerMultiplayerManager.cpp:146: Quitting multiplayer connection.
+  |    3.887 Goodbye
+  apres arret: level.dat0: version=2.0.77 zlib_streams=1 mods=[base@2.0.77#1879415942 elevated-rails@2.0.77#70351106 fmm-spike-plain@1.0.0#3176921779 fmm-spike-settings@1.0.0#610067999 quality@2.0.77#1142589254 space-age@2.0.77#1510664043 fmm-spike-dep@1.0.0#4029908934] u32=2300829120 startup={"fmm-spike-flag": false, "fmm-spike-mode": "normal", "fmm-spike-mult": 1}
+  apres arret: level-init.dat: version=2.0.77 zlib_streams=0 mods=[base@2.0.77#1879415942 elevated-rails@2.0.77#70351106 fmm-spike-plain@1.0.0#3176921779 fmm-spike-settings@1.0.0#610067999 quality@2.0.77#1142589254 space-age@2.0.77#1510664043 fmm-spike-dep@1.0.0#4029908934] u32=973324044 startup={"fmm-spike-flag": true, "fmm-spike-mode": "fast", "fmm-spike-mult": 3}
+  mod-settings.dat apres: {"runtime-global.fmm-spike-rt": 5, "startup.fmm-spike-flag": false, "startup.fmm-spike-mode": "normal", "startup.fmm-spike-mult": 1}
+server-sans-mod-settings: etat=ingame rc=0
+  checksums stdout: {"base":1879415942,"elevated-rails":70351106,"fmm-spike-plain":3176921779,"fmm-spike-settings":610067999,"quality":1142589254,"space-age":1510664043,"fmm-spike-dep":4029908934}
+  |    0.002 Program arguments: "<spike>/.cache/factorio-2.0.77/bin/x64/factorio" "--config" "<spike>/.work/saves-2.0.77/server-no-settings/config/config.ini" "--mod-directory" "<spike>/.work/saves-2.0.77/server-no-settings/mods" "--start-server" "<spike>/.work/saves-2.0.77/server-no-settings/saves/s.zip" "--server-settings" "<spike>/.work/saves-2.0.77/server-no-settings/server-settings.json" 
+  |    0.003 Config path: <spike>/.work/saves-2.0.77/server-no-settings/config/config.ini
+  |    0.003 Write data path: <spike>/.work/saves-2.0.77/server-no-settings [2495346/3814470MB]
+  |    0.036 Loading mod settings fmm-spike-settings 1.0.0 (settings.lua)
+  |    0.133 Loading mod fmm-spike-plain 1.0.0 (data.lua)
+  |    0.138 Loading mod fmm-spike-settings 1.0.0 (data.lua)
+  |    0.257 Loading mod fmm-spike-dep 1.0.0 (data.lua)
+  |    0.613 Loading map <spike>/.work/saves-2.0.77/server-no-settings/saves/s.zip: 161268 bytes.
+  |    1.247 Hosting game at IP ADDR:({0.0.0.0:34197})
+  |    1.249 Error InterruptibleStdioStream.cpp:55: Got EOF on stdin; closing
+  |    2.399 Quitting: signal.
+  |    2.400 Info MainLoop.cpp:437: Saving map as <spike>/.work/saves-2.0.77/server-no-settings/saves/s.zip
+  |    3.229 Info MainLoop.cpp:448: Saving progress: 0.510204%
+  |    3.230 Info MainLoop.cpp:448: Saving progress: 100.000000%
+  |    3.314 Info ServerMultiplayerManager.cpp:146: Quitting multiplayer connection.
+  |    3.798 Goodbye
+  apres arret: level.dat0: version=2.0.77 zlib_streams=1 mods=[base@2.0.77#1879415942 elevated-rails@2.0.77#70351106 fmm-spike-plain@1.0.0#3176921779 fmm-spike-settings@1.0.0#610067999 quality@2.0.77#1142589254 space-age@2.0.77#1510664043 fmm-spike-dep@1.0.0#4029908934] u32=2300829120 startup={"fmm-spike-flag": false, "fmm-spike-mode": "normal", "fmm-spike-mult": 1}
+  apres arret: level-init.dat: version=2.0.77 zlib_streams=0 mods=[base@2.0.77#1879415942 elevated-rails@2.0.77#70351106 fmm-spike-plain@1.0.0#3176921779 fmm-spike-settings@1.0.0#610067999 quality@2.0.77#1142589254 space-age@2.0.77#1510664043 fmm-spike-dep@1.0.0#4029908934] u32=973324044 startup={"fmm-spike-flag": true, "fmm-spike-mode": "fast", "fmm-spike-mult": 3}
+  mod-settings.dat apres: {"runtime-global.fmm-spike-rt": 5, "startup.fmm-spike-flag": false, "startup.fmm-spike-mode": "normal", "startup.fmm-spike-mult": 1}
+server-autre-version: etat=ingame rc=0
+  checksums stdout: {"base":1879415942,"elevated-rails":70351106,"fmm-spike-plain":3176921779,"fmm-spike-settings":610067999,"quality":1142589254,"space-age":1510664043,"fmm-spike-dep":4029908934}
+  |    0.002 Program arguments: "<spike>/.cache/factorio-2.0.77/bin/x64/factorio" "--config" "<spike>/.work/saves-2.0.77/server-other-version/config/config.ini" "--mod-directory" "<spike>/.work/saves-2.0.77/server-other-version/mods" "--start-server" "<spike>/.work/saves-2.0.77/server-other-version/saves/s.zip" "--server-settings" "<spike>/.work/saves-2.0.77/server-other-version/server-settings.json" 
+  |    0.038 Loading mod settings fmm-spike-settings 1.0.0 (settings.lua)
+  |    0.136 Loading mod fmm-spike-plain 1.1.0 (data.lua)
+  |    0.141 Loading mod fmm-spike-settings 1.0.0 (data.lua)
+  |    0.258 Loading mod fmm-spike-dep 1.0.0 (data.lua)
+  |    0.678 Loading map <spike>/.work/saves-2.0.77/server-other-version/saves/s.zip: 161268 bytes.
+  |    1.308 Hosting game at IP ADDR:({0.0.0.0:34197})
+  |    1.309 Error InterruptibleStdioStream.cpp:55: Got EOF on stdin; closing
+  |    2.399 Quitting: signal.
+  |    2.399 Info MainLoop.cpp:437: Saving map as <spike>/.work/saves-2.0.77/server-other-version/saves/s.zip
+  |    3.267 Info MainLoop.cpp:448: Saving progress: 0.510204%
+  |    3.269 Info MainLoop.cpp:448: Saving progress: 100.000000%
+  |    3.350 Info ServerMultiplayerManager.cpp:146: Quitting multiplayer connection.
+  |    3.860 Goodbye
+  apres arret: level.dat0: version=2.0.77 zlib_streams=1 mods=[base@2.0.77#1879415942 elevated-rails@2.0.77#70351106 fmm-spike-plain@1.1.0#3176921779 fmm-spike-settings@1.0.0#610067999 quality@2.0.77#1142589254 space-age@2.0.77#1510664043 fmm-spike-dep@1.0.0#4029908934] u32=973324044 startup={"fmm-spike-flag": true, "fmm-spike-mode": "fast", "fmm-spike-mult": 3}
+  apres arret: level-init.dat: version=2.0.77 zlib_streams=0 mods=[base@2.0.77#1879415942 elevated-rails@2.0.77#70351106 fmm-spike-plain@1.0.0#3176921779 fmm-spike-settings@1.0.0#610067999 quality@2.0.77#1142589254 space-age@2.0.77#1510664043 fmm-spike-dep@1.0.0#4029908934] u32=973324044 startup={"fmm-spike-flag": true, "fmm-spike-mode": "fast", "fmm-spike-mult": 3}
+  mod-settings.dat apres: {"runtime-global.fmm-spike-rt": 42, "startup.fmm-spike-flag": true, "startup.fmm-spike-mode": "fast", "startup.fmm-spike-mult": 3}
+server-mod-manquant: etat=ingame rc=0
+  checksums stdout: {"base":1879415942,"elevated-rails":70351106,"fmm-spike-settings":610067999,"quality":1142589254,"space-age":1510664043,"fmm-spike-dep":4029908934}
+  |    0.002 Program arguments: "<spike>/.cache/factorio-2.0.77/bin/x64/factorio" "--config" "<spike>/.work/saves-2.0.77/server-missing/config/config.ini" "--mod-directory" "<spike>/.work/saves-2.0.77/server-missing/mods" "--start-server" "<spike>/.work/saves-2.0.77/server-missing/saves/s.zip" "--server-settings" "<spike>/.work/saves-2.0.77/server-missing/server-settings.json" 
+  |    0.033 Loading mod settings fmm-spike-settings 1.0.0 (settings.lua)
+  |    0.140 Loading mod fmm-spike-settings 1.0.0 (data.lua)
+  |    0.261 Loading mod fmm-spike-dep 1.0.0 (data.lua)
+  |    0.607 Loading map <spike>/.work/saves-2.0.77/server-missing/saves/s.zip: 161268 bytes.
+  |    1.266 Hosting game at IP ADDR:({0.0.0.0:34197})
+  |    1.267 Error InterruptibleStdioStream.cpp:55: Got EOF on stdin; closing
+  |    2.400 Quitting: signal.
+  |    2.400 Info MainLoop.cpp:437: Saving map as <spike>/.work/saves-2.0.77/server-missing/saves/s.zip
+  |    3.246 Info MainLoop.cpp:448: Saving progress: 0.510204%
+  |    3.248 Info MainLoop.cpp:448: Saving progress: 100.000000%
+  |    3.330 Info ServerMultiplayerManager.cpp:146: Quitting multiplayer connection.
+  |    3.823 Goodbye
+  apres arret: level.dat0: version=2.0.77 zlib_streams=1 mods=[base@2.0.77#1879415942 elevated-rails@2.0.77#70351106 fmm-spike-settings@1.0.0#610067999 quality@2.0.77#1142589254 space-age@2.0.77#1510664043 fmm-spike-dep@1.0.0#4029908934] u32=973324044 startup={"fmm-spike-flag": true, "fmm-spike-mode": "fast", "fmm-spike-mult": 3}
+  apres arret: level-init.dat: version=2.0.77 zlib_streams=0 mods=[base@2.0.77#1879415942 elevated-rails@2.0.77#70351106 fmm-spike-plain@1.0.0#3176921779 fmm-spike-settings@1.0.0#610067999 quality@2.0.77#1142589254 space-age@2.0.77#1510664043 fmm-spike-dep@1.0.0#4029908934] u32=973324044 startup={"fmm-spike-flag": true, "fmm-spike-mode": "fast", "fmm-spike-mult": 3}
+  mod-settings.dat apres: {"runtime-global.fmm-spike-rt": 42, "startup.fmm-spike-flag": true, "startup.fmm-spike-mode": "fast", "startup.fmm-spike-mult": 3}
+server-data-lua-modifie: etat=ingame rc=0
+  checksums stdout: {"base":1879415942,"elevated-rails":70351106,"fmm-spike-plain":149381549,"fmm-spike-settings":610067999,"quality":1142589254,"space-age":1510664043,"fmm-spike-dep":4029908934}
+  |    0.002 Program arguments: "<spike>/.cache/factorio-2.0.77/bin/x64/factorio" "--config" "<spike>/.work/saves-2.0.77/server-modified-lua/config/config.ini" "--mod-directory" "<spike>/.work/saves-2.0.77/server-modified-lua/mods" "--start-server" "<spike>/.work/saves-2.0.77/server-modified-lua/saves/s.zip" "--server-settings" "<spike>/.work/saves-2.0.77/server-modified-lua/server-settings.json" 
+  |    0.037 Loading mod settings fmm-spike-settings 1.0.0 (settings.lua)
+  |    0.141 Loading mod fmm-spike-plain 1.0.0 (data.lua)
+  |    0.146 Loading mod fmm-spike-settings 1.0.0 (data.lua)
+  |    0.269 Loading mod fmm-spike-dep 1.0.0 (data.lua)
+  |    0.616 Loading map <spike>/.work/saves-2.0.77/server-modified-lua/saves/s.zip: 161268 bytes.
+  |    1.264 Hosting game at IP ADDR:({0.0.0.0:34197})
+  |    1.265 Error InterruptibleStdioStream.cpp:55: Got EOF on stdin; closing
+  |    2.401 Quitting: signal.
+  |    2.401 Info MainLoop.cpp:437: Saving map as <spike>/.work/saves-2.0.77/server-modified-lua/saves/s.zip
+  |    3.245 Info MainLoop.cpp:448: Saving progress: 0.510204%
+  |    3.246 Info MainLoop.cpp:448: Saving progress: 100.000000%
+  |    3.329 Info ServerMultiplayerManager.cpp:146: Quitting multiplayer connection.
+  |    3.819 Goodbye
+  apres arret: level.dat0: version=2.0.77 zlib_streams=1 mods=[base@2.0.77#1879415942 elevated-rails@2.0.77#70351106 fmm-spike-plain@1.0.0#149381549 fmm-spike-settings@1.0.0#610067999 quality@2.0.77#1142589254 space-age@2.0.77#1510664043 fmm-spike-dep@1.0.0#4029908934] u32=973324044 startup={"fmm-spike-flag": true, "fmm-spike-mode": "fast", "fmm-spike-mult": 3}
+  apres arret: level-init.dat: version=2.0.77 zlib_streams=0 mods=[base@2.0.77#1879415942 elevated-rails@2.0.77#70351106 fmm-spike-plain@1.0.0#3176921779 fmm-spike-settings@1.0.0#610067999 quality@2.0.77#1142589254 space-age@2.0.77#1510664043 fmm-spike-dep@1.0.0#4029908934] u32=973324044 startup={"fmm-spike-flag": true, "fmm-spike-mode": "fast", "fmm-spike-mult": 3}
+  mod-settings.dat apres: {"runtime-global.fmm-spike-rt": 42, "startup.fmm-spike-flag": true, "startup.fmm-spike-mode": "fast", "startup.fmm-spike-mult": 3}
+server-save-sans-sa-dlc-actifs: etat=ingame rc=0
+  checksums stdout: {"base":1879415942,"elevated-rails":70351106,"fmm-spike-plain":3176921779,"fmm-spike-settings":610067999,"quality":1142589254,"space-age":1510664043,"fmm-spike-dep":4029908934}
+  |    0.003 Program arguments: "<spike>/.cache/factorio-2.0.77/bin/x64/factorio" "--config" "<spike>/.work/saves-2.0.77/server-dlc/config/config.ini" "--mod-directory" "<spike>/.work/saves-2.0.77/server-dlc/mods" "--start-server" "<spike>/.work/saves-2.0.77/server-dlc/saves/s.zip" "--server-settings" "<spike>/.work/saves-2.0.77/server-dlc/server-settings.json" 
+  |    0.046 Loading mod settings fmm-spike-settings 1.0.0 (settings.lua)
+  |    0.161 Loading mod fmm-spike-plain 1.0.0 (data.lua)
+  |    0.165 Loading mod fmm-spike-settings 1.0.0 (data.lua)
+  |    0.273 Loading mod fmm-spike-dep 1.0.0 (data.lua)
+  |    0.639 Loading map <spike>/.work/saves-2.0.77/server-dlc/saves/s.zip: 120625 bytes.
+  |    1.283 Hosting game at IP ADDR:({0.0.0.0:34197})
+  |    1.284 Error InterruptibleStdioStream.cpp:55: Got EOF on stdin; closing
+  |    2.397 Quitting: signal.
+  |    2.397 Info MainLoop.cpp:437: Saving map as <spike>/.work/saves-2.0.77/server-dlc/saves/s.zip
+  |    3.235 Info MainLoop.cpp:448: Saving progress: 0.510204%
+  |    3.237 Info MainLoop.cpp:448: Saving progress: 100.000000%
+  |    3.321 Info ServerMultiplayerManager.cpp:146: Quitting multiplayer connection.
+  |    3.838 Goodbye
+  apres arret: level.dat0: version=2.0.77 zlib_streams=1 mods=[base@2.0.77#1879415942 elevated-rails@2.0.77#70351106 fmm-spike-plain@1.0.0#3176921779 fmm-spike-settings@1.0.0#610067999 quality@2.0.77#1142589254 space-age@2.0.77#1510664043 fmm-spike-dep@1.0.0#4029908934] u32=973324044 startup={"fmm-spike-flag": true, "fmm-spike-mode": "fast", "fmm-spike-mult": 3}
+  apres arret: level-init.dat: version=2.0.77 zlib_streams=0 mods=[base@2.0.77#1879415942 fmm-spike-plain@1.0.0#3176921779 fmm-spike-settings@1.0.0#610067999 fmm-spike-dep@1.0.0#4029908934] u32=973324044 startup={"fmm-spike-flag": true, "fmm-spike-mode": "fast", "fmm-spike-mult": 3}
+  mod-settings.dat apres: {"runtime-global.fmm-spike-rt": 42, "startup.fmm-spike-flag": true, "startup.fmm-spike-mode": "fast", "startup.fmm-spike-mult": 3}
+server-save-sa-dlc-inactifs: etat=ingame rc=0
+  checksums stdout: {"base":1879415942,"fmm-spike-plain":3176921779,"fmm-spike-settings":610067999,"fmm-spike-dep":4029908934}
+  |    0.002 Program arguments: "<spike>/.cache/factorio-2.0.77/bin/x64/factorio" "--config" "<spike>/.work/saves-2.0.77/server-dlc-off/config/config.ini" "--mod-directory" "<spike>/.work/saves-2.0.77/server-dlc-off/mods" "--start-server" "<spike>/.work/saves-2.0.77/server-dlc-off/saves/s.zip" "--server-settings" "<spike>/.work/saves-2.0.77/server-dlc-off/server-settings.json" 
+  |    0.036 Loading mod settings fmm-spike-settings 1.0.0 (settings.lua)
+  |    0.119 Loading mod fmm-spike-plain 1.0.0 (data.lua)
+  |    0.124 Loading mod fmm-spike-settings 1.0.0 (data.lua)
+  |    0.128 Loading mod fmm-spike-dep 1.0.0 (data.lua)
+  |    0.293 Loading map <spike>/.work/saves-2.0.77/server-dlc-off/saves/s.zip: 161268 bytes.
+  |    0.934 Hosting game at IP ADDR:({0.0.0.0:34197})
+  |    0.935 Error InterruptibleStdioStream.cpp:55: Got EOF on stdin; closing
+  |    1.994 Quitting: signal.
+  |    1.994 Info MainLoop.cpp:437: Saving map as <spike>/.work/saves-2.0.77/server-dlc-off/saves/s.zip
+  |    2.837 Info MainLoop.cpp:448: Saving progress: 0.510204%
+  |    2.839 Info MainLoop.cpp:448: Saving progress: 100.000000%
+  |    2.921 Info ServerMultiplayerManager.cpp:146: Quitting multiplayer connection.
+  |    3.366 Goodbye
+  apres arret: level.dat0: version=2.0.77 zlib_streams=1 mods=[base@2.0.77#1879415942 fmm-spike-plain@1.0.0#3176921779 fmm-spike-settings@1.0.0#610067999 fmm-spike-dep@1.0.0#4029908934] u32=973324044 startup={"fmm-spike-flag": true, "fmm-spike-mode": "fast", "fmm-spike-mult": 3}
+  apres arret: level-init.dat: version=2.0.77 zlib_streams=0 mods=[base@2.0.77#1879415942 elevated-rails@2.0.77#70351106 fmm-spike-plain@1.0.0#3176921779 fmm-spike-settings@1.0.0#610067999 quality@2.0.77#1142589254 space-age@2.0.77#1510664043 fmm-spike-dep@1.0.0#4029908934] u32=973324044 startup={"fmm-spike-flag": true, "fmm-spike-mode": "fast", "fmm-spike-mult": 3}
+  mod-settings.dat apres: {"runtime-global.fmm-spike-rt": 42, "startup.fmm-spike-flag": true, "startup.fmm-spike-mode": "fast", "startup.fmm-spike-mult": 3}

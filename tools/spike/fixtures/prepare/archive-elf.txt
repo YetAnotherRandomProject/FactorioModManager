@@ -1,0 +1,2 @@
+factorio-headless_linux-arm64_2.1.25.tar.xz: factorio/bin/arm64/factorio: ELF64, 262215008 octets, mode 755, e_machine=183 (aarch64)
+factorio-headless_linux_2.1.25.tar.xz: factorio/bin/x64/factorio: ELF64, 261763660 octets, mode 755, e_machine=62 (x86-64)

@@ -1,0 +1,9 @@
+{
+  "name": "fmm-spike-dep",
+  "version": "1.0.0",
+  "title": "FMM spike: dependency",
+  "author": "fmm-spike",
+  "description": "Spike mod depending on fmm-spike-settings.",
+  "factorio_version": "2.0",
+  "dependencies": ["base >= 2.0.0", "fmm-spike-settings >= 1.0.0", "? space-age"]
+}

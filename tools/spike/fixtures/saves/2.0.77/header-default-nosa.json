@@ -1,0 +1,218 @@
+{
+  "save": "s.zip",
+  "entries": [
+    {
+      "name": "s/level-init.dat",
+      "zip_method": "deflated",
+      "size": 209235,
+      "zip_size": 39518
+    },
+    {
+      "name": "s/level.dat0",
+      "zip_method": "stored",
+      "size": 39648,
+      "zip_size": 39648,
+      "zlib_streams": 1,
+      "inflated": 209477,
+      "trailing_bytes_not_zlib": 0
+    },
+    {
+      "name": "s/level.datmetadata",
+      "zip_method": "deflated",
+      "size": 8,
+      "zip_size": 7
+    }
+  ],
+  "level": {
+    "level.dat0": {
+      "entry": "s/level.dat0",
+      "raw_size": 39648,
+      "raw_first_bytes": "78 01 ec bd 05 7c a6 c7 71 3f be fb 88 99 ef 74",
+      "zlib": true,
+      "zlib_streams": 1,
+      "zlib_stream_sizes": [
+        {
+          "compressed": 39648,
+          "inflated": 209477
+        }
+      ],
+      "trailing_bytes_not_zlib": 0,
+      "inflated_size": 209477,
+      "inflated_first_bytes": "02 00 00 00 4d 00 00 00 00 00 08 66 72 65 65 70 6c 61 79 04 62 61 73 65",
+      "header": {
+        "game_version": "2.0.77",
+        "version_u16x4": [
+          2,
+          0,
+          77,
+          0
+        ],
+        "offset": 44,
+        "end": 127,
+        "mods": [
+          {
+            "name": "base",
+            "version": "2.0.77",
+            "crc": 1879415942,
+            "entry_offset": 45,
+            "crc_offset": 53
+          },
+          {
+            "name": "fmm-spike-plain",
+            "version": "1.0.0",
+            "crc": 3176921779,
+            "entry_offset": 57,
+            "crc_offset": 76
+          },
+          {
+            "name": "fmm-spike-settings",
+            "version": "1.0.0",
+            "crc": 610067999,
+            "entry_offset": 80,
+            "crc_offset": 102
+          },
+          {
+            "name": "fmm-spike-dep",
+            "version": "1.0.0",
+            "crc": 4029908934,
+            "entry_offset": 106,
+            "crc_offset": 123
+          }
+        ],
+        "after_mods_u32": 2300829120,
+        "startup_settings_offset": 131,
+        "startup_settings": {
+          "fmm-spike-mult": {
+            "value": {
+              "int": 1
+            }
+          },
+          "fmm-spike-mode": {
+            "value": "normal"
+          },
+          "fmm-spike-flag": {
+            "value": false
+          }
+        },
+        "startup_settings_end": 247
+      },
+      "savefile_rs_result": {
+        "game_version": "2.0.77",
+        "mods": [
+          [
+            "base",
+            "2.0.77"
+          ],
+          [
+            "fmm-spike-plain",
+            "1.0.0"
+          ],
+          [
+            "fmm-spike-settings",
+            "1.0.0"
+          ],
+          [
+            "fmm-spike-dep",
+            "1.0.0"
+          ]
+        ],
+        "error": null
+      },
+      "search": {},
+      "dumped_head_bytes": 2048
+    },
+    "level-init.dat": {
+      "entry": "s/level-init.dat",
+      "raw_size": 209235,
+      "raw_first_bytes": "02 00 00 00 4d 00 00 00 00 00 08 66 72 65 65 70",
+      "zlib": false,
+      "zlib_streams": 0,
+      "zlib_stream_sizes": [],
+      "trailing_bytes_not_zlib": null,
+      "inflated_size": 209235,
+      "inflated_first_bytes": "02 00 00 00 4d 00 00 00 00 00 08 66 72 65 65 70 6c 61 79 04 62 61 73 65",
+      "header": {
+        "game_version": "2.0.77",
+        "version_u16x4": [
+          2,
+          0,
+          77,
+          0
+        ],
+        "offset": 44,
+        "end": 127,
+        "mods": [
+          {
+            "name": "base",
+            "version": "2.0.77",
+            "crc": 1879415942,
+            "entry_offset": 45,
+            "crc_offset": 53
+          },
+          {
+            "name": "fmm-spike-plain",
+            "version": "1.0.0",
+            "crc": 3176921779,
+            "entry_offset": 57,
+            "crc_offset": 76
+          },
+          {
+            "name": "fmm-spike-settings",
+            "version": "1.0.0",
+            "crc": 610067999,
+            "entry_offset": 80,
+            "crc_offset": 102
+          },
+          {
+            "name": "fmm-spike-dep",
+            "version": "1.0.0",
+            "crc": 4029908934,
+            "entry_offset": 106,
+            "crc_offset": 123
+          }
+        ],
+        "after_mods_u32": 2300829120,
+        "startup_settings_offset": 131,
+        "startup_settings": {
+          "fmm-spike-mult": {
+            "value": {
+              "int": 1
+            }
+          },
+          "fmm-spike-mode": {
+            "value": "normal"
+          },
+          "fmm-spike-flag": {
+            "value": false
+          }
+        },
+        "startup_settings_end": 247
+      },
+      "savefile_rs_result": {
+        "game_version": "2.0.77",
+        "mods": [
+          [
+            "base",
+            "2.0.77"
+          ],
+          [
+            "fmm-spike-plain",
+            "1.0.0"
+          ],
+          [
+            "fmm-spike-settings",
+            "1.0.0"
+          ],
+          [
+            "fmm-spike-dep",
+            "1.0.0"
+          ]
+        ],
+        "error": null
+      },
+      "search": {},
+      "dumped_head_bytes": 2048
+    }
+  },
+  "savefile_rs_picks": "s/level-init.dat"
+}

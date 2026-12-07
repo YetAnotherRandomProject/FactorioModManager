@@ -1,0 +1,7 @@
+version: 2.1.25
+systeme de fichiers de .cache: ext4
+copie de l'installation vers /tmp du conteneur: 0.9s
+nproc: 32
+cache-all  rc=0 total_s=1.1  initialise_a_s=0.749  save_octets=684707  mods=base,elevated-rails,recycler,quality,space-age
+tmp-all    rc=0 total_s=1.0  initialise_a_s=0.642  save_octets=684707  mods=base,elevated-rails,recycler,quality,space-age
+tmp-base   rc=0 total_s=0.7  initialise_a_s=0.331  save_octets=710002  mods=base

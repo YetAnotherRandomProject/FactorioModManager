@@ -1,0 +1,21 @@
+version: 2.0.77 ; signal HUP -> sortie en 0.33 s ; code de sortie 0
+--- saves avant
+main.zip size=869247 mtime=2026-12-07 02:33:05.080 zip=ok
+--- saves apres
+main.zip size=872909 mtime=2026-12-07 02:33:08.812 zip=ok
+--- journal apres le signal
+   3.664 Received SIGHUP, shutting down
+   3.678 Quitting: signal.
+   3.678 Info MainLoop.cpp:437: Saving map as <wd>/sighup/saves/main.zip
+   3.693 Info MainLoop.cpp:448: Saving progress: 0.239234%
+   3.706 Info MainLoop.cpp:448: Saving progress: 100.000000%
+   3.715 Info ServerMultiplayerManager.cpp:119: Disconnecting multiplayer connection.
+   3.715 Info ServerMultiplayerManager.cpp:808: updateTick(183) changing state from(InGame) to(DisconnectingScheduled)
+   3.749 Info ServerMultiplayerManager.cpp:808: updateTick(183) changing state from(DisconnectingScheduled) to(Disconnecting)
+   3.782 Info ServerMultiplayerManager.cpp:808: updateTick(183) changing state from(Disconnecting) to(Disconnected)
+   3.782 Info ServerMultiplayerManager.cpp:146: Quitting multiplayer connection.
+   3.782 Info ServerMultiplayerManager.cpp:808: updateTick(183) changing state from(Disconnected) to(Closed)
+   3.782 Info ServerMultiplayerManager.cpp:166: Deleting active scenario (global = true).
+   3.916 Info UDPSocket.cpp:238: Closing socket
+   3.916 Info UDPSocket.cpp:268: Socket closed
+   3.959 Goodbye

@@ -1,0 +1,44 @@
+=== --use-server-whitelist false : ok
+   0.612 Error InterruptibleStdioStream.cpp:55: Got EOF on stdin; closing
+   0.613 Info RemoteCommandProcessor.cpp:126: Starting RCON interface at IP ADDR:({0.0.0.0:27105})
+   0.613 Info CommandLineMultiplayer.cpp:292: Maximum segment size = 100; minimum segment size = 25; maximum-segment-size peer count = 10; minimum-segment-size peer count = 20
+>>> /whitelist get
+Whitelisted players: alice
+code de sortie : 0
+=== --use-server-whitelist=false : echec (wait_line=2 : 1 = delai depasse, 2 = jeu termine)
+   0.572 Info ServerMultiplayerManager.cpp:808: updateTick(18446744073709551615) changing state from(Ready) to(Closed)
+   0.572 Info ServerMultiplayerManager.cpp:166: Deleting active scenario (global = true).
+   0.603 Goodbye
+   0.570 Error CommandLineMultiplayer.cpp:47: use-server-whitelist must be set when server-whitelist is set.
+code de sortie : 1
+=== --use-server-whitelist true : ok
+   0.557 Error InterruptibleStdioStream.cpp:55: Got EOF on stdin; closing
+   0.557 Info RemoteCommandProcessor.cpp:126: Starting RCON interface at IP ADDR:({0.0.0.0:27105})
+   0.557 Info CommandLineMultiplayer.cpp:292: Maximum segment size = 100; minimum segment size = 25; maximum-segment-size peer count = 10; minimum-segment-size peer count = 20
+>>> /whitelist get
+Whitelisted players: alice
+code de sortie : 0
+=== --use-server-whitelist=true : ok
+   0.612 Error InterruptibleStdioStream.cpp:55: Got EOF on stdin; closing
+   0.613 Info RemoteCommandProcessor.cpp:126: Starting RCON interface at IP ADDR:({0.0.0.0:27105})
+   0.613 Info CommandLineMultiplayer.cpp:292: Maximum segment size = 100; minimum segment size = 25; maximum-segment-size peer count = 10; minimum-segment-size peer count = 20
+>>> /whitelist get
+Whitelisted players: alice
+code de sortie : 0
+=== sans --server-*list ni --use-server-whitelist
+>>> /whitelist get
+The whitelist is empty.
+>>> /whitelist add zed
+Added zed to the whitelist.
+>>> /whitelist enable
+>>> /whitelist get
+Whitelisted players: zed
+>>> /ban yan test
+Added yan to the banlist.
+>>> /promote xav
+>>> /whitelist disable
+code de sortie : 0
+--- fichiers *list* crees dans le dossier d'ecriture
+./mods/mod-list.json : {"mods":[{"name":"base","enabled":true},{"name":"elevated-rails","enabled":true},{"name":"quality","enabled":true},{"name":"space-age","enabled":true}]}
+./server-adminlist.json : ["xav"]
+./server-banlist.json : [{"username":"yan","reason":"test"}]

@@ -1,0 +1,22 @@
+=== etiquettes de journal presentes comme chaines isolees dans l'executable (2.0.77)
+(les lignes observees ont la forme 'AAAA-MM-JJ HH:MM:SS [TAG] texte localise')
+      1 BAN
+      1 COMMAND
+      1 DEMOTE
+      1 LEAVE
+      1 PROMOTE
+      1 SHOUT
+      1 WARNING
+
+=== cles de locale core (data/core/locale/en/core.cfg) liees aux joueurs
+player-banned=Your username is banned in this game. Reason: __1__.
+player-joined-game=__1__ joined the game.
+player-left-game=__1__ left the game.
+player-was-banned=__1__ was banned by __2__. Reason: __3__.
+player-was-demoted=__1__ was demoted from admin by __2__.
+player-was-kicked=__1__ was kicked by __2__. Reason: __3__.
+player-was-promoted=__1__ was promoted to admin by __2__.
+unknown-player-was-banned=__1__ (not on map) was banned by __2__. Reason: __3__.
+
+=== client headless : --mp-connect existe-t-il ?
+      --use-authserver-bans     Verify that connecting players are not banned

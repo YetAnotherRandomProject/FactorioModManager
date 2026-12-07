@@ -1,0 +1,10 @@
+=== docker run --init (tini) -> fakemgr.py -> factorio ; arret par kill9 (Factorio 2.0.77)
+conteneur arrete 0.57 s apres l'action ; code de sortie du conteneur 137
+--- processus du conteneur avant l'action : tini (PID 1) -> python3 fakemgr.py -> factorio
+--- sortie du conteneur apres l'action
+   4.008 Error InterruptibleStdioStream.cpp:55: Got EOF on stdin; closing
+--- avant l'action : PREP_DONE main.zip=20711994 (carte preparee) ; action a 03:51:39
+--- saves apres l'arret (docker cp)
+main.zip size=20711994 mtime=03:51:35 zip=ok
+--- journal du faux manager
+[fakemgr 1796611895.782 pid=7] jeu lance pid=35584

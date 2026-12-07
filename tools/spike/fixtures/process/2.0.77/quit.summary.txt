@@ -1,0 +1,38 @@
+--- reponse RCON
+Traceback (most recent call last):
+  File "/repo/tools/spike/rcon.py", line 218, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/repo/tools/spike/rcon.py", line 194, in main
+    res = r.execute(cmd, idle_ms=a.idle_ms, sentinel=a.sentinel, timeout=a.timeout)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tools/spike/rcon.py", line 132, in execute
+    p = self.read_packet(wait)
+        ^^^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tools/spike/rcon.py", line 81, in read_packet
+    self._fill(4, deadline)
+  File "/repo/tools/spike/rcon.py", line 74, in _fill
+    raise RconError("connexion fermee par le serveur")
+RconError: connexion fermee par le serveur
+rcon rc=1
+version: 2.0.77 ; signal /quit -> sortie en 0.41 s ; code de sortie 0
+--- saves avant
+main.zip size=869247 mtime=2026-12-07 02:33:09.160 zip=ok
+--- saves apres
+main.zip size=872900 mtime=2026-12-07 02:33:13.020 zip=ok
+--- journal apres le signal
+   3.793 Info RemoteCommandProcessor.cpp:245: New RCON connection from IP ADDR:({127.0.0.1:54914})
+   3.802 Quitting: remote-quit.
+   3.802 Info MainLoop.cpp:437: Saving map as <wd>/quit/saves/main.zip
+   3.815 Info MainLoop.cpp:448: Saving progress: 0.239234%
+   3.830 Info MainLoop.cpp:448: Saving progress: 100.000000%
+   3.840 Info ServerMultiplayerManager.cpp:119: Disconnecting multiplayer connection.
+   3.840 Info ServerMultiplayerManager.cpp:808: updateTick(186) changing state from(InGame) to(DisconnectingScheduled)
+   3.874 Info ServerMultiplayerManager.cpp:808: updateTick(186) changing state from(DisconnectingScheduled) to(Disconnecting)
+   3.907 Info ServerMultiplayerManager.cpp:808: updateTick(186) changing state from(Disconnecting) to(Disconnected)
+   3.907 Info ServerMultiplayerManager.cpp:146: Quitting multiplayer connection.
+   3.907 Info ServerMultiplayerManager.cpp:808: updateTick(186) changing state from(Disconnected) to(Closed)
+   3.907 Info ServerMultiplayerManager.cpp:166: Deleting active scenario (global = true).
+   4.090 Info UDPSocket.cpp:238: Closing socket
+   4.090 Info UDPSocket.cpp:268: Socket closed
+   4.129 Goodbye

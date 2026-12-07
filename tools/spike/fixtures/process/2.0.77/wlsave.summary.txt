@@ -1,0 +1,39 @@
+=== A : sans option de liste ; add zed, enable, ban yan, promote xav
+>>> /whitelist get
+The whitelist is empty.
+>>> /whitelist add zed
+Added zed to the whitelist.
+>>> /whitelist enable
+>>> /ban yan test
+Added yan to the banlist.
+>>> /promote xav
+>>> /whitelist get
+Whitelisted players: zed
+code de sortie : 0
+--- fichiers *list* du dossier d'ecriture
+./server-adminlist.json : ["xav"]
+./server-banlist.json : [{"username":"yan","reason":"test"}]
+(fichiers server-*list*.json supprimes avant B)
+=== B : relance sans option de liste (liste stockee dans la save ?)
+>>> /whitelist get
+The whitelist is empty.
+>>> /bans
+The banlist is empty.
+>>> /admins
+code de sortie : 0
+--- fichiers *list* du dossier d'ecriture
+=== C : relance avec --server-whitelist ["alice"] --use-server-whitelist
+>>> /whitelist get
+Whitelisted players: alice
+>>> /whitelist add bob
+Added bob to the whitelist.
+>>> /whitelist get
+Whitelisted players: alice and bob
+code de sortie : 0
+wl-file.json apres : ["alice","bob"]
+=== D : relance sans option de liste (la save a-t-elle garde la liste du fichier ?)
+>>> /whitelist get
+The whitelist is empty.
+code de sortie : 0
+console.log : 2026-12-07 02:44:44 [BAN] yan (not on map) was banned by <server>. Reason: test.
+console.log : 2026-12-07 02:44:44 [PROMOTE] xav was added to the admin list by <server> and will be promoted upon joining the game.

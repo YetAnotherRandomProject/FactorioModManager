@@ -1,0 +1,51 @@
+   0.000 2026-12-07 02:36:01; Factorio 2.1.25 (build 88022, linux64, headless, space-age)
+   0.000 Operating system: Linux
+   0.000 Program arguments: "<install>/bin/x64/factorio" "--config" "<wd>/kill9/config/config.ini" "--server-settings" "<wd>/kill9/server-settings.json" "--port" "34197" "--console-log" "<wd>/kill9/console.log" "--rcon-port" "27109" "--rcon-password" <private> "--start-server" "<wd>/kill9/ailleurs/main.zip" 
+   0.000 Config path: <wd>/kill9/config/config.ini
+   0.000 Read data path: <install>/data
+   0.000 Write data path: <wd>/kill9 [710953/1031018MB]
+   0.000 Binaries path: <install>/bin
+   0.004 System info: [CPU: AMD Ryzen 9 9950X3D 16-Core Processor, 32 cores, RAM: 24028 MB]
+   0.004 Environment: DISPLAY=<unset> WAYLAND_DISPLAY=<unset> DESKTOP_SESSION=<unset> XDG_SESSION_DESKTOP=<unset> XDG_CURRENT_DESKTOP=<unset> SDL_VIDEO_DRIVER=<unset> SDL_ENABLE_STEAM_SCREEN_KEYBOARD=<unset> SteamDeck=<unset> __GL_FSAA_MODE=<unset> __GL_LOG_MAX_ANISO=<unset> __GL_SYNC_TO_VBLANK=<unset> __GL_SORT_FBCONFIGS=<unset> __GL_YIELD=<unset>
+   0.006 Running in headless mode
+   0.006 Audio is disabled
+   0.006 Info ModManager.cpp:455: FeatureFlag: expansion, expansion-shaders, freezing, quality, rail-bridges, segmented-units, space-travel, spoiling
+   0.008 Loading mod core 0.0.0 (data.lua)
+   0.017 Loading mod base 2.1.25 (data.lua)
+   0.119 Loading mod elevated-rails 2.1.25 (data.lua)
+   0.128 Loading mod recycler 2.1.25 (data.lua)
+   0.135 Loading mod quality 2.1.25 (data.lua)
+   0.140 Loading mod space-age 2.1.25 (data.lua)
+   0.238 Loading mod base 2.1.25 (data-updates.lua)
+   0.246 Loading mod recycler 2.1.25 (data-updates.lua)
+   0.258 Loading mod quality 2.1.25 (data-updates.lua)
+   0.266 Loading mod space-age 2.1.25 (data-updates.lua)
+   0.330 Checksum for core: 3872468720
+   0.330 Checksum of base: 139038227
+   0.330 Checksum of elevated-rails: 1429039930
+   0.330 Checksum of recycler: 3293728126
+   0.330 Checksum of quality: 4220722184
+   0.330 Checksum of space-age: 3286692524
+   0.602 Prototype list checksum: 4281504388
+   0.662 Info PlayerData.cpp:582: Local player-data.json unavailable
+   0.663 Info GlobalContext.cpp:1347: Resetting config.
+   0.663 Factorio initialised
+   0.663 Info ServerSynchronizer.cpp:22: nextHeartbeatSequenceNumber(0) initialized Synchronizer nextTickClosureTick(0).
+   0.663 Info ServerMultiplayerManager.cpp:809: updateTick(18446744073709551615) changing state from(Ready) to(PreparedToHostGame)
+   0.663 Info ServerMultiplayerManager.cpp:809: updateTick(18446744073709551615) changing state from(PreparedToHostGame) to(CreatingGame)
+   0.663 Loading map <wd>/kill9/ailleurs/main.zip: 873542 bytes.
+   0.677 Loading level.dat: 1071958 bytes.
+   0.677 Info Scenario.cpp:153: Map version 2.1.25-10
+   0.689 Blueprint storage "blueprint-storage-2.dat" was not found, trying to load previous version storage "blueprint-storage.dat"
+   0.690 Loading script.dat: 1211 bytes.
+   0.691 Checksum for script __level__/control.lua: 2385776952
+   0.692 Info UDPSocket.cpp:38: Opening socket at (IP ADDR:({0.0.0.0:34197}))
+   0.692 Info UDPSocket.cpp:102: Socket bound to (IP ADDR:({0.0.0.0:34197}))
+   0.692 Info UDPSocket.cpp:102: Socket bound to (IP ADDR:({[::]:34197}))
+   0.692 Hosting game at IP ADDR:({0.0.0.0:34197})
+   0.692 Info ServerMultiplayerManager.cpp:809: updateTick(0) changing state from(CreatingGame) to(InGame)
+   0.692 Error InterruptibleStdioStream.cpp:72: Got EOF on stdin; closing
+   0.692 Info RemoteCommandProcessor.cpp:119: Starting RCON interface at IP ADDR:({0.0.0.0:27109})
+   0.693 Info CommandLineMultiplayer.cpp:309: Maximum segment size = 100; minimum segment size = 25; maximum-segment-size peer count = 10; minimum-segment-size peer count = 20
+  60.724 Info AppManager.cpp:335: Saving to _autosave1 (blocking).
+  60.774 Info AppManagerStates.cpp:2131: Saving finished

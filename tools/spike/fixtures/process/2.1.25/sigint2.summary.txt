@@ -1,0 +1,38 @@
+generation : 7749 chunks en 4.75 s
+/server-save : 0.45 s (attente de 'Saving finished') ; taille 8512540 octets
+--- journal de /server-save
+   5.855 Info RemoteCommandProcessor.cpp:236: New RCON connection from IP ADDR:({127.0.0.1:54980})
+   5.882 Info AppManager.cpp:424: Saving game as <wd>/sigint2/saves/main.zip
+   6.215 Info AppManagerStates.cpp:2131: Saving finished
+duree de sauvegarde d'apres le journal : 0.333 s ; 2e SIGINT a +0.111 s
+SIGINT, puis 2e SIGINT 0.111 s plus tard (jeu encore vivant : oui) -> sortie en 0.14 s ; code de sortie 1
+--- saves apres
+main.tmp.zip size=2359296 mtime=2026-12-07 02:33:21.812 zip=illisible:BadZipFile
+main.zip size=8512540 mtime=2026-12-07 02:33:21.612 zip=ok
+--- fichiers vus pendant l'arret (nom distincts)
+main.tmp.zip
+main.zip
+--- journal apres le 1er signal
+   6.298 Received SIGINT, shutting down
+   6.298 Quitting: signal.
+   6.298 Info MainLoop.cpp:447: Saving map as <wd>/sigint2/saves/main.zip
+   6.311 Info MainLoop.cpp:458: Saving progress: 0.012753%
+   6.412 Received second SIGINT, terminating immediately
+
+=== reference : SIGINT unique sur la meme carte -> sortie en 0.65 s ; code 0
+main.zip size=8520838 mtime=2026-12-07 02:33:25.144 zip=ok
+   2.951 Received SIGINT, shutting down
+   2.951 Quitting: signal.
+   2.951 Info MainLoop.cpp:447: Saving map as <wd>/sigint-big/saves/main.zip
+   2.973 Info MainLoop.cpp:458: Saving progress: 0.012737%
+   3.197 Info MainLoop.cpp:458: Saving progress: 100.000000%
+   3.208 Info ServerMultiplayerManager.cpp:120: Disconnecting multiplayer connection.
+   3.208 Info ServerMultiplayerManager.cpp:809: updateTick(169) changing state from(InGame) to(DisconnectingScheduled)
+   3.241 Info ServerMultiplayerManager.cpp:809: updateTick(169) changing state from(DisconnectingScheduled) to(Disconnecting)
+   3.275 Info ServerMultiplayerManager.cpp:809: updateTick(169) changing state from(Disconnecting) to(Disconnected)
+   3.275 Info ServerMultiplayerManager.cpp:147: Quitting multiplayer connection.
+   3.275 Info ServerMultiplayerManager.cpp:809: updateTick(169) changing state from(Disconnected) to(Closed)
+   3.275 Info ServerMultiplayerManager.cpp:167: Deleting active scenario (global = true).
+   3.434 Info UDPSocket.cpp:261: Closing socket
+   3.434 Info UDPSocket.cpp:291: Socket closed
+   3.534 Goodbye

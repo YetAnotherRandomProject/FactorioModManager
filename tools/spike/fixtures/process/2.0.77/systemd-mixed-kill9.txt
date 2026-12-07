@@ -1,0 +1,19 @@
+=== KillMode=mixed, arret par kill9 (systemd 252, Factorio 2.0.77)
+fin de l'unite et du jeu : 0.07 s apres l'action ; etat final : failed ; Result=signal ; ExecMainStatus=9
+--- saves (main.zip copie de la carte de test : 13696470 octets)
+main.tmp.zip size=0 mtime=00:05:53.151 zip=illisible:BadZipFile
+main.zip size=13696470 mtime=00:05:48.815 zip=ok
+--- journal du jeu apres l'action
+   3.123 Error InterruptibleStdioStream.cpp:55: Got EOF on stdin; closing
+   3.123 Received SIGINT, shutting down
+   3.123 Quitting: signal.
+   3.123 Info MainLoop.cpp:437: Saving map as <wd>/systemd-mixed-kill9/saves/main.zip
+--- journal du faux manager
+[fakemgr 1796601950.029 pid=36123] jeu lance pid=36128
+--- journalctl -u fmm-spike
+00:05:50.005947 5910f6e8a32b systemd[1]: Started fmm-spike.service - fmm spike (mixed).
+00:05:53.157406 5910f6e8a32b systemd[1]: fmm-spike.service: Main process exited, code=killed, status=9/KILL
+00:05:53.157484 5910f6e8a32b systemd[1]: fmm-spike.service: Killing process 36128 (factorio) with signal SIGKILL.
+    ... (44 autres lignes « Killing process ... with signal SIGKILL » : threads du jeu)
+00:05:53.174762 5910f6e8a32b systemd[1]: fmm-spike.service: Failed with result 'signal'.
+00:05:53.174998 5910f6e8a32b systemd[1]: fmm-spike.service: Consumed 3.416s CPU time.

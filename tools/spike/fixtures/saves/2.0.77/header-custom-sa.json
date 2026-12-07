@@ -1,0 +1,300 @@
+{
+  "save": "s.zip",
+  "entries": [
+    {
+      "name": "s/level-init.dat",
+      "zip_method": "deflated",
+      "size": 289789,
+      "zip_size": 60248
+    },
+    {
+      "name": "s/level.dat0",
+      "zip_method": "stored",
+      "size": 60437,
+      "zip_size": 60437,
+      "zlib_streams": 1,
+      "inflated": 290108,
+      "trailing_bytes_not_zlib": 0
+    },
+    {
+      "name": "s/level.datmetadata",
+      "zip_method": "deflated",
+      "size": 8,
+      "zip_size": 7
+    }
+  ],
+  "level": {
+    "level.dat0": {
+      "entry": "s/level.dat0",
+      "raw_size": 60437,
+      "raw_first_bytes": "78 01 94 5d 05 9c 5b c7 d1 df 7d 32 1f 33 f9 ce",
+      "zlib": true,
+      "zlib_streams": 1,
+      "zlib_stream_sizes": [
+        {
+          "compressed": 60437,
+          "inflated": 290108
+        }
+      ],
+      "trailing_bytes_not_zlib": 0,
+      "inflated_size": 290108,
+      "inflated_first_bytes": "02 00 00 00 4d 00 00 00 00 00 08 66 72 65 65 70 6c 61 79 04 62 61 73 65",
+      "header": {
+        "game_version": "2.0.77",
+        "version_u16x4": [
+          2,
+          0,
+          77,
+          0
+        ],
+        "offset": 44,
+        "end": 181,
+        "mods": [
+          {
+            "name": "base",
+            "version": "2.0.77",
+            "crc": 1879415942,
+            "entry_offset": 45,
+            "crc_offset": 53
+          },
+          {
+            "name": "elevated-rails",
+            "version": "2.0.77",
+            "crc": 70351106,
+            "entry_offset": 57,
+            "crc_offset": 75
+          },
+          {
+            "name": "fmm-spike-plain",
+            "version": "1.0.0",
+            "crc": 3176921779,
+            "entry_offset": 79,
+            "crc_offset": 98
+          },
+          {
+            "name": "fmm-spike-settings",
+            "version": "1.0.0",
+            "crc": 610067999,
+            "entry_offset": 102,
+            "crc_offset": 124
+          },
+          {
+            "name": "quality",
+            "version": "2.0.77",
+            "crc": 1142589254,
+            "entry_offset": 128,
+            "crc_offset": 139
+          },
+          {
+            "name": "space-age",
+            "version": "2.0.77",
+            "crc": 1510664043,
+            "entry_offset": 143,
+            "crc_offset": 156
+          },
+          {
+            "name": "fmm-spike-dep",
+            "version": "1.0.0",
+            "crc": 4029908934,
+            "entry_offset": 160,
+            "crc_offset": 177
+          }
+        ],
+        "after_mods_u32": 973324044,
+        "startup_settings_offset": 185,
+        "startup_settings": {
+          "fmm-spike-mult": {
+            "value": {
+              "int": 3
+            }
+          },
+          "fmm-spike-mode": {
+            "value": "fast"
+          },
+          "fmm-spike-flag": {
+            "value": true
+          }
+        },
+        "startup_settings_end": 299
+      },
+      "savefile_rs_result": {
+        "game_version": "2.0.77",
+        "mods": [
+          [
+            "base",
+            "2.0.77"
+          ],
+          [
+            "elevated-rails",
+            "2.0.77"
+          ],
+          [
+            "fmm-spike-plain",
+            "1.0.0"
+          ],
+          [
+            "fmm-spike-settings",
+            "1.0.0"
+          ],
+          [
+            "quality",
+            "2.0.77"
+          ],
+          [
+            "space-age",
+            "2.0.77"
+          ],
+          [
+            "fmm-spike-dep",
+            "1.0.0"
+          ]
+        ],
+        "error": null
+      },
+      "search": {
+        "fmm-spike-mult": [
+          193,
+          120308
+        ],
+        "fmm-spike-rt": [
+          120325
+        ]
+      },
+      "dumped_head_bytes": 2048
+    },
+    "level-init.dat": {
+      "entry": "s/level-init.dat",
+      "raw_size": 289789,
+      "raw_first_bytes": "02 00 00 00 4d 00 00 00 00 00 08 66 72 65 65 70",
+      "zlib": false,
+      "zlib_streams": 0,
+      "zlib_stream_sizes": [],
+      "trailing_bytes_not_zlib": null,
+      "inflated_size": 289789,
+      "inflated_first_bytes": "02 00 00 00 4d 00 00 00 00 00 08 66 72 65 65 70 6c 61 79 04 62 61 73 65",
+      "header": {
+        "game_version": "2.0.77",
+        "version_u16x4": [
+          2,
+          0,
+          77,
+          0
+        ],
+        "offset": 44,
+        "end": 181,
+        "mods": [
+          {
+            "name": "base",
+            "version": "2.0.77",
+            "crc": 1879415942,
+            "entry_offset": 45,
+            "crc_offset": 53
+          },
+          {
+            "name": "elevated-rails",
+            "version": "2.0.77",
+            "crc": 70351106,
+            "entry_offset": 57,
+            "crc_offset": 75
+          },
+          {
+            "name": "fmm-spike-plain",
+            "version": "1.0.0",
+            "crc": 3176921779,
+            "entry_offset": 79,
+            "crc_offset": 98
+          },
+          {
+            "name": "fmm-spike-settings",
+            "version": "1.0.0",
+            "crc": 610067999,
+            "entry_offset": 102,
+            "crc_offset": 124
+          },
+          {
+            "name": "quality",
+            "version": "2.0.77",
+            "crc": 1142589254,
+            "entry_offset": 128,
+            "crc_offset": 139
+          },
+          {
+            "name": "space-age",
+            "version": "2.0.77",
+            "crc": 1510664043,
+            "entry_offset": 143,
+            "crc_offset": 156
+          },
+          {
+            "name": "fmm-spike-dep",
+            "version": "1.0.0",
+            "crc": 4029908934,
+            "entry_offset": 160,
+            "crc_offset": 177
+          }
+        ],
+        "after_mods_u32": 973324044,
+        "startup_settings_offset": 185,
+        "startup_settings": {
+          "fmm-spike-mult": {
+            "value": {
+              "int": 3
+            }
+          },
+          "fmm-spike-mode": {
+            "value": "fast"
+          },
+          "fmm-spike-flag": {
+            "value": true
+          }
+        },
+        "startup_settings_end": 299
+      },
+      "savefile_rs_result": {
+        "game_version": "2.0.77",
+        "mods": [
+          [
+            "base",
+            "2.0.77"
+          ],
+          [
+            "elevated-rails",
+            "2.0.77"
+          ],
+          [
+            "fmm-spike-plain",
+            "1.0.0"
+          ],
+          [
+            "fmm-spike-settings",
+            "1.0.0"
+          ],
+          [
+            "quality",
+            "2.0.77"
+          ],
+          [
+            "space-age",
+            "2.0.77"
+          ],
+          [
+            "fmm-spike-dep",
+            "1.0.0"
+          ]
+        ],
+        "error": null
+      },
+      "search": {
+        "fmm-spike-mult": [
+          193,
+          120141
+        ],
+        "fmm-spike-rt": [
+          120158
+        ]
+      },
+      "dumped_head_bytes": 2048
+    }
+  },
+  "savefile_rs_picks": "s/level-init.dat"
+}

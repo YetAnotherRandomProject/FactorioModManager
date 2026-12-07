@@ -1,0 +1,12 @@
+=== auto_pause=true, 0 joueur ; date | /time (corps entre crochets)
+02:44:51.837  []
+02:44:55.182  []
+02:44:58.532  []
+57:  10.767 Info MainLoop.cpp:437: Saving map as <wd>/autopause/saves/main.zip
+61:  10.800 Info ServerMultiplayerManager.cpp:808: updateTick(3) changing state from(InGame) to(DisconnectingScheduled)
+code de sortie : 0
+=== auto_pause=false : /time des que RCON repond (corps entre crochets)
+02:45:03.012  []
+02:45:03.761  []
+02:45:04.510  [1 second]
+02:45:05.244  [2 seconds]

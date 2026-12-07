@@ -1,0 +1,10 @@
+autosave_interval=1 : premiere sauvegarde automatique terminee 60.13 s apres 'Hosting game'
+kill -9 -> code de sortie 137
+--- <wd>/saves (write-data/saves)
+_autosave1.zip size=875532 mtime=2026-12-07 02:41:59.492 zip=ok
+--- <wd>/ailleurs (dossier de la save chargee)
+main.zip 869247
+--- *.tmp.zip ou fichiers temporaires restants
+--- journal de l'autosave
+52:  60.648 Info AppManager.cpp:324: Saving to _autosave1 (blocking).
+53:  60.698 Info AppManagerStates.cpp:2111: Saving finished

@@ -1,0 +1,22 @@
+manager (fakemgr.py) tue par SIGKILL ; jeu (pid fils, PDEATHSIG=SIGINT) : sorti en 0.32 s
+--- saves avant
+main.zip size=873542 mtime=2026-12-07 02:39:41.383 zip=ok
+--- saves apres
+main.zip size=877256 mtime=2026-12-07 02:39:45.199 zip=ok
+--- journal apres la mort du manager
+   3.740 Error InterruptibleStdioStream.cpp:72: Got EOF on stdin; closing
+   3.740 Received SIGINT, shutting down
+   3.740 Quitting: signal.
+   3.740 Info MainLoop.cpp:447: Saving map as <wd>/pdeathsig/saves/main.zip
+   3.752 Info MainLoop.cpp:458: Saving progress: 0.239234%
+   3.764 Info MainLoop.cpp:458: Saving progress: 100.000000%
+   3.773 Info ServerMultiplayerManager.cpp:120: Disconnecting multiplayer connection.
+   3.773 Info ServerMultiplayerManager.cpp:809: updateTick(183) changing state from(InGame) to(DisconnectingScheduled)
+   3.807 Info ServerMultiplayerManager.cpp:809: updateTick(183) changing state from(DisconnectingScheduled) to(Disconnecting)
+   3.840 Info ServerMultiplayerManager.cpp:809: updateTick(183) changing state from(Disconnecting) to(Disconnected)
+   3.840 Info ServerMultiplayerManager.cpp:147: Quitting multiplayer connection.
+   3.840 Info ServerMultiplayerManager.cpp:809: updateTick(183) changing state from(Disconnected) to(Closed)
+   3.840 Info ServerMultiplayerManager.cpp:167: Deleting active scenario (global = true).
+   3.982 Info UDPSocket.cpp:261: Closing socket
+   3.982 Info UDPSocket.cpp:291: Socket closed
+   4.038 Goodbye

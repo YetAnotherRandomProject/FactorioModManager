@@ -1,0 +1,54 @@
+   0.001 2026-12-07 03:07:03; Factorio 2.0.77 (build 84539, linux64, headless, space-age)
+   0.002 Operating system: Linux
+   0.002 Program arguments: "<spike>/.cache/factorio-2.0.77/bin/x64/factorio" "--config" "<spike>/.work/saves-2.0.77/create-custom-sa/config/config.ini" "--mod-directory" "<spike>/.work/saves-2.0.77/create-custom-sa/mods" "--map-gen-settings" "<spike>/.work/saves-2.0.77/map-gen-settings.json" "--create" "<spike>/.work/saves-2.0.77/create-custom-sa/saves/s.zip" 
+   0.002 Config path: <spike>/.work/saves-2.0.77/create-custom-sa/config/config.ini
+   0.003 Read data path: <spike>/.cache/factorio-2.0.77/data
+   0.003 Write data path: <spike>/.work/saves-2.0.77/create-custom-sa [2495441/3814470MB]
+   0.003 Binaries path: <spike>/.cache/factorio-2.0.77/bin
+   0.008 System info: [CPU: AMD Ryzen 9 9950X3D 16-Core Processor, 32 cores, RAM: 24028 MB]
+   0.009 Environment: DISPLAY=<unset> WAYLAND_DISPLAY=<unset> DESKTOP_SESSION=<unset> XDG_SESSION_DESKTOP=<unset> XDG_CURRENT_DESKTOP=<unset> SDL_VIDEODRIVER=<unset> __GL_FSAA_MODE=<unset> __GL_LOG_MAX_ANISO=<unset> __GL_SYNC_TO_VBLANK=<unset> __GL_SORT_FBCONFIGS=<unset> __GL_YIELD=<unset>
+   0.034 Running in headless mode
+   0.034 Audio is disabled
+   0.035 Info ModManager.cpp:449: FeatureFlag expansion-shaders = true
+   0.035 Info ModManager.cpp:449: FeatureFlag freezing = true
+   0.036 Info ModManager.cpp:449: FeatureFlag quality = true
+   0.036 Info ModManager.cpp:449: FeatureFlag rail-bridges = true
+   0.036 Info ModManager.cpp:449: FeatureFlag segmented-units = true
+   0.036 Info ModManager.cpp:449: FeatureFlag space-travel = true
+   0.037 Info ModManager.cpp:449: FeatureFlag spoiling = true
+   0.038 Loading mod settings fmm-spike-settings 1.0.0 (settings.lua)
+   0.045 Loading mod core 0.0.0 (data.lua)
+   0.053 Loading mod base 2.0.77 (data.lua)
+   0.124 Loading mod elevated-rails 2.0.77 (data.lua)
+   0.137 Loading mod fmm-spike-plain 1.0.0 (data.lua)
+   0.142 Loading mod fmm-spike-settings 1.0.0 (data.lua)
+   0.146 Loading mod quality 2.0.77 (data.lua)
+   0.154 Loading mod space-age 2.0.77 (data.lua)
+   0.248 Loading mod fmm-spike-dep 1.0.0 (data.lua)
+   0.256 Loading mod base 2.0.77 (data-updates.lua)
+   0.263 Loading mod quality 2.0.77 (data-updates.lua)
+   0.275 Loading mod space-age 2.0.77 (data-updates.lua)
+   0.332 Checksum for core: 4187927925
+   0.332 Checksum of base: 1879415942
+   0.333 Checksum of elevated-rails: 70351106
+   0.333 Checksum of fmm-spike-plain: 3176921779
+   0.333 Checksum of fmm-spike-settings: 610067999
+   0.334 Checksum of quality: 1142589254
+   0.334 Checksum of space-age: 1510664043
+   0.334 Checksum of fmm-spike-dep: 4029908934
+   0.542 Prototype list checksum: 1685517060
+   0.601 Info PlayerData.cpp:66: Local player-data.json unavailable
+   0.601 Info PlayerData.cpp:71: Cloud player-data.json unavailable
+   0.602 Info GlobalContext.cpp:1300: Resetting config.
+   0.603 Factorio initialised
+   0.606 Info Create.cpp:31: Creating new map <spike>/.work/saves-2.0.77/create-custom-sa/saves/s.zip
+   0.617 Blueprint storage "blueprint-storage-2.dat" was not found, trying to load previous version storage "blueprint-storage.dat"
+   1.703 Loading level.dat: 289789 bytes.
+   1.703 Info Scenario.cpp:154: Map version 2.0.77-0
+   1.718 Blueprint storage "blueprint-storage-2.dat" was not found, trying to load previous version storage "blueprint-storage.dat"
+   1.752 Checksum for script __level__/control.lua: 2722821277
+   1.753 Checksum for script __fmm-spike-plain__/control.lua: 3410873108
+   1.753 Checksum for script __fmm-spike-settings__/control.lua: 630716503
+   1.754 Checksum for script __fmm-spike-dep__/control.lua: 803505279
+Done.
+   3.040 Goodbye

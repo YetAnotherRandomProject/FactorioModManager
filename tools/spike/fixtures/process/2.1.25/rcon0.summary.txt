@@ -1,0 +1,45 @@
+=== variante port0 : ok
+--- lignes RCON / reseau du journal
+3:   0.000 Program arguments: "<install>/bin/x64/factorio" "--config" "<wd>/rcon0-port0/config/config.ini" "--server-settings" "<wd>/rcon0-port0/server-settings.json" "--port" "34197" "--console-log" "<wd>/rcon0-port0/console.log" "--rcon-port" "0" "--rcon-password" <private> "--start-server" "<wd>/rcon0-port0/saves/main.zip" 
+4:   0.000 Config path: <wd>/rcon0-port0/config/config.ini
+6:   0.000 Write data path: <wd>/rcon0-port0 [711052/1031018MB]
+36:   0.748 Loading map <wd>/rcon0-port0/saves/main.zip: 873542 bytes.
+42:   0.784 Info UDPSocket.cpp:38: Opening socket at (IP ADDR:({0.0.0.0:34197}))
+45:   0.784 Hosting game at IP ADDR:({0.0.0.0:34197})
+48:   0.784 Info RemoteCommandProcessor.cpp:119: Starting RCON interface at IP ADDR:({0.0.0.0:35547})
+--- sockets TCP en ecoute du jeu (ss -lntp)
+LISTEN 0      4096         0.0.0.0:35547      0.0.0.0:*    users:(("factorio",pid=<factorio>,fd=10))
+--- RCON sur le port 35547
+>>> /version
+2.1.25
+code de sortie : 0
+=== variante bind0 : ok
+--- lignes RCON / reseau du journal
+3:   0.000 Program arguments: "<install>/bin/x64/factorio" "--config" "<wd>/rcon0-bind0/config/config.ini" "--server-settings" "<wd>/rcon0-bind0/server-settings.json" "--port" "34197" "--console-log" "<wd>/rcon0-bind0/console.log" "--rcon-bind" "127.0.0.1:0" "--rcon-password" <private> "--start-server" "<wd>/rcon0-bind0/saves/main.zip" 
+4:   0.000 Config path: <wd>/rcon0-bind0/config/config.ini
+6:   0.000 Write data path: <wd>/rcon0-bind0 [711049/1031018MB]
+36:   0.706 Loading map <wd>/rcon0-bind0/saves/main.zip: 873542 bytes.
+42:   0.736 Info UDPSocket.cpp:38: Opening socket at (IP ADDR:({0.0.0.0:34197}))
+45:   0.736 Hosting game at IP ADDR:({0.0.0.0:34197})
+48:   0.736 Info RemoteCommandProcessor.cpp:119: Starting RCON interface at IP ADDR:({127.0.0.1:37155})
+--- sockets TCP en ecoute du jeu (ss -lntp)
+LISTEN 0      4096       127.0.0.1:37155      0.0.0.0:*    users:(("factorio",pid=<factorio>,fd=10))
+--- RCON sur le port 37155
+>>> /version
+2.1.25
+code de sortie : 0
+=== variante bindport : ok
+--- lignes RCON / reseau du journal
+3:   0.000 Program arguments: "<install>/bin/x64/factorio" "--config" "<wd>/rcon0-bindport/config/config.ini" "--server-settings" "<wd>/rcon0-bindport/server-settings.json" "--port" "34197" "--console-log" "<wd>/rcon0-bindport/console.log" "--rcon-bind" "127.0.0.1:27103" "--rcon-password" <private> "--start-server" "<wd>/rcon0-bindport/saves/main.zip" 
+4:   0.000 Config path: <wd>/rcon0-bindport/config/config.ini
+6:   0.000 Write data path: <wd>/rcon0-bindport [711046/1031018MB]
+36:   0.713 Loading map <wd>/rcon0-bindport/saves/main.zip: 873542 bytes.
+42:   0.748 Info UDPSocket.cpp:38: Opening socket at (IP ADDR:({0.0.0.0:34197}))
+45:   0.749 Hosting game at IP ADDR:({0.0.0.0:34197})
+48:   0.749 Info RemoteCommandProcessor.cpp:119: Starting RCON interface at IP ADDR:({127.0.0.1:27103})
+--- sockets TCP en ecoute du jeu (ss -lntp)
+LISTEN 0      4096       127.0.0.1:27103      0.0.0.0:*    users:(("factorio",pid=<factorio>,fd=10))
+--- RCON sur le port 27103
+>>> /version
+2.1.25
+code de sortie : 0

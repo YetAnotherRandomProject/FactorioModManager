@@ -1,0 +1,42 @@
+# cargo test -p factorio-mod-manager real_save -- --ignored (savefile.rs actuel)
+== fixtures/saves/2.0.77/save-custom-sa.zip
+Factorio 2.0.77 : 7 mods
+  base 2.0.77
+  elevated-rails 2.0.77
+  fmm-spike-plain 1.0.0
+  fmm-spike-settings 1.0.0
+  quality 2.0.77
+  space-age 2.0.77
+  fmm-spike-dep 1.0.0
+== fixtures/saves/2.0.77/save-stale-level-init.zip
+Factorio 2.0.77 : 7 mods
+  base 2.0.77
+  elevated-rails 2.0.77
+  fmm-spike-plain 1.0.0
+  fmm-spike-settings 1.0.0
+  quality 2.0.77
+  space-age 2.0.77
+  fmm-spike-dep 1.0.0
+== fixtures/saves/2.1.25/save-custom-sa.zip
+Factorio 2.1.25 : 8 mods
+  base 2.1.25
+  elevated-rails 2.1.25
+  fmm-spike-plain 1.0.0
+  fmm-spike-settings 1.0.0
+  recycler 2.1.25
+  quality 2.1.25
+  space-age 2.1.25
+  fmm-spike-dep 1.0.0
+== fixtures/saves/2.1.25/save-stale-level-init.zip
+Factorio 2.1.25 : 8 mods
+  base 2.1.25
+  elevated-rails 2.1.25
+  fmm-spike-plain 1.0.0
+  fmm-spike-settings 1.0.0
+  recycler 2.1.25
+  quality 2.1.25
+  space-age 2.1.25
+  fmm-spike-dep 1.0.0
+
+# Contenu reel de level.dat0 (saves.sh, report.txt) : save-stale-level-init.zip contient
+# fmm-spike-plain 1.1.0 ; level-init.dat (lu en premier par savefile.rs) a garde 1.0.0.

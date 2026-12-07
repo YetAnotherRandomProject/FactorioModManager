@@ -1,0 +1,12 @@
+{
+  "name": "quality",
+  "version": "2.1.25",
+  "title": "Quality",
+  "author": "Wube Software",
+  "contact": "dev@factorio.com",
+  "homepage": "https://www.factorio.com",
+  "dependencies": ["base >= 2.1.0", "recycler >= 2.1.0"],
+  "expansion_required": true,
+  "quality_required": true,
+  "factorio_version": "2.1"
+}

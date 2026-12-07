@@ -1,0 +1,42 @@
+# sigint2-repro.sh : 2026-12-07 ; 3 tour(s) par version
+# mode dX = SIGINT puis 2e SIGINT X s plus tard ; s = un seul SIGINT ; bloque = vivant 30 s apres
+## Factorio 2.0.77 : carte de test 9053372 octets
+2.0.77 essai  1 mode=d0.05 code=1   bloque=non duree= 0.09s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.0.77 essai  2 mode=d0.1  code=1   bloque=non duree= 0.13s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.0.77 essai  3 mode=d0.17 code=1   bloque=non duree= 0.20s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.0.77 essai  4 mode=d0.25 code=1   bloque=non duree= 0.32s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.0.77 essai  5 mode=s     code=0   bloque=non duree= 0.71s | Received SIGINT;Quitting: signal;Saving map as;Saving progress: 100;Goodbye;
+2.0.77 essai  6 mode=s     code=0   bloque=non duree= 0.66s | Received SIGINT;Quitting: signal;Saving map as;Saving progress: 100;Goodbye;
+2.0.77 essai  7 mode=d0.05 code=1   bloque=non duree= 0.12s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.0.77 essai  8 mode=d0.1  code=1   bloque=non duree= 0.16s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.0.77 essai  9 mode=d0.17 code=1   bloque=non duree= 0.21s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.0.77 essai 10 mode=d0.25 code=1   bloque=non duree= 0.28s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.0.77 essai 11 mode=s     code=0   bloque=non duree= 0.71s | Received SIGINT;Quitting: signal;Saving map as;Saving progress: 100;Goodbye;
+2.0.77 essai 12 mode=s     code=0   bloque=non duree= 0.71s | Received SIGINT;Quitting: signal;Saving map as;Saving progress: 100;Goodbye;
+2.0.77 essai 13 mode=d0.05 code=1   bloque=non duree= 0.12s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.0.77 essai 14 mode=d0.1  code=1   bloque=non duree= 0.14s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.0.77 essai 15 mode=d0.17 code=1   bloque=non duree= 0.24s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.0.77 essai 16 mode=d0.25 code=1   bloque=non duree= 0.28s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.0.77 essai 17 mode=s     code=0   bloque=non duree= 0.83s | Received SIGINT;Quitting: signal;Saving map as;Saving progress: 100;Goodbye;
+2.0.77 essai 18 mode=s     code=0   bloque=non duree= 0.65s | Received SIGINT;Quitting: signal;Saving map as;Saving progress: 100;Goodbye;
+bilan 2.0.77 : double SIGINT bloque 0/12 ; SIGINT seul bloque 0/6
+## Factorio 2.1.25 : carte de test 6768403 octets
+2.1.25 essai  1 mode=d0.05 code=1   bloque=non duree= 0.08s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.1.25 essai  2 mode=d0.1  code=1   bloque=non duree= 0.14s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.1.25 essai  3 mode=d0.17 code=1   bloque=non duree= 0.21s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.1.25 essai  4 mode=d0.25 code=1   bloque=non duree= 0.28s | Received SIGINT;Quitting: signal;Saving map as;Saving progress: 100;Received second SIGINT;
+2.1.25 essai  5 mode=s     code=0   bloque=non duree= 0.65s | Received SIGINT;Quitting: signal;Saving map as;Saving progress: 100;Goodbye;
+2.1.25 essai  6 mode=s     code=0   bloque=non duree= 0.76s | Received SIGINT;Quitting: signal;Saving map as;Saving progress: 100;Goodbye;
+2.1.25 essai  7 mode=d0.05 code=1   bloque=non duree= 0.12s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.1.25 essai  8 mode=d0.1  code=1   bloque=non duree= 0.17s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.1.25 essai  9 mode=d0.17 code=1   bloque=non duree= 0.20s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.1.25 essai 10 mode=d0.25 code=1   bloque=non duree= 0.31s | Received SIGINT;Quitting: signal;Saving map as;Saving progress: 100;Received second SIGINT;
+2.1.25 essai 11 mode=s     code=0   bloque=non duree= 0.43s | Received SIGINT;Quitting: signal;Saving map as;Saving progress: 100;Goodbye;
+2.1.25 essai 12 mode=s     code=0   bloque=non duree= 0.43s | Received SIGINT;Quitting: signal;Saving map as;Saving progress: 100;Goodbye;
+2.1.25 essai 13 mode=d0.05 code=1   bloque=non duree= 0.08s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.1.25 essai 14 mode=d0.1  code=1   bloque=non duree= 0.14s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.1.25 essai 15 mode=d0.17 code=1   bloque=non duree= 0.20s | Received SIGINT;Quitting: signal;Saving map as;Received second SIGINT;
+2.1.25 essai 16 mode=d0.25 code=1   bloque=non duree= 0.28s | Received SIGINT;Quitting: signal;Saving map as;Saving progress: 100;Received second SIGINT;
+2.1.25 essai 17 mode=s     code=0   bloque=non duree= 0.43s | Received SIGINT;Quitting: signal;Saving map as;Saving progress: 100;Goodbye;
+2.1.25 essai 18 mode=s     code=0   bloque=non duree= 0.43s | Received SIGINT;Quitting: signal;Saving map as;Saving progress: 100;Goodbye;
+bilan 2.1.25 : double SIGINT bloque 0/12 ; SIGINT seul bloque 0/6

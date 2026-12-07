@@ -1,0 +1,19 @@
+=== docker run --init (tini) -> fakemgr.py -> factorio ; arret par stop (Factorio 2.0.77)
+conteneur arrete 1.74 s apres l'action ; code de sortie du conteneur 0
+--- processus du conteneur avant l'action : tini (PID 1) -> python3 fakemgr.py -> factorio
+--- sortie du conteneur apres l'action
+[fakemgr 1796611875.233 pid=7] signal 15 recu : SIGINT au jeu, budget 100 s
+   4.390 Received SIGINT, shutting down
+   4.390 Quitting: signal.
+   4.390 Info MainLoop.cpp:437: Saving map as <wd>/saves/main.zip
+   4.411 Info MainLoop.cpp:448: Saving progress: 0.005365%
+   5.035 Info MainLoop.cpp:448: Saving progress: 100.000000%
+   5.389 Goodbye
+[fakemgr 1796611876.244 pid=7] jeu sorti, code 0 (1.01 s apres le signal)
+--- avant l'action : PREP_DONE main.zip=20742436 (carte preparee) ; action a 03:51:15
+--- saves apres l'arret (docker cp)
+main.zip size=20867236 mtime=03:51:15 zip=ok
+--- journal du faux manager
+[fakemgr 1796611870.838 pid=7] jeu lance pid=35584
+[fakemgr 1796611875.233 pid=7] signal 15 recu : SIGINT au jeu, budget 100 s
+[fakemgr 1796611876.244 pid=7] jeu sorti, code 0 (1.01 s apres le signal)

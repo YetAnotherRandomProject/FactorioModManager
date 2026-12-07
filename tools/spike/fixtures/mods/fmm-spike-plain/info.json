@@ -1,0 +1,9 @@
+{
+  "name": "fmm-spike-plain",
+  "version": "1.0.0",
+  "title": "FMM spike: plain",
+  "author": "fmm-spike",
+  "description": "Spike mod without settings.",
+  "factorio_version": "2.0",
+  "dependencies": ["base >= 2.0.0"]
+}

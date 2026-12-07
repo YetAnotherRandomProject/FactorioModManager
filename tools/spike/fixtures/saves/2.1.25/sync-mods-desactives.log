@@ -1,0 +1,34 @@
+   0.001 2026-12-07 03:09:30; Factorio 2.1.25 (build 88022, linux64, headless, space-age)
+   0.002 Operating system: Linux
+   0.002 Program arguments: "<spike>/.cache/factorio-2.1.25/bin/x64/factorio" "--config" "<spike>/.work/saves-2.1.25/sync-disabled/config/config.ini" "--mod-directory" "<spike>/.work/saves-2.1.25/sync-disabled/mods" "--sync-mods" "<spike>/.work/saves-2.1.25/create-custom-sa/saves/s.zip" 
+   0.002 Config path: <spike>/.work/saves-2.1.25/sync-disabled/config/config.ini
+   0.003 Read data path: <spike>/.cache/factorio-2.1.25/data
+   0.003 Write data path: <spike>/.work/saves-2.1.25/sync-disabled [2495258/3814470MB]
+   0.003 Binaries path: <spike>/.cache/factorio-2.1.25/bin
+   0.008 System info: [CPU: AMD Ryzen 9 9950X3D 16-Core Processor, 32 cores, RAM: 24028 MB]
+   0.008 Environment: DISPLAY=<unset> WAYLAND_DISPLAY=<unset> DESKTOP_SESSION=<unset> XDG_SESSION_DESKTOP=<unset> XDG_CURRENT_DESKTOP=<unset> SDL_VIDEO_DRIVER=<unset> SDL_ENABLE_STEAM_SCREEN_KEYBOARD=<unset> SteamDeck=<unset> __GL_FSAA_MODE=<unset> __GL_LOG_MAX_ANISO=<unset> __GL_SYNC_TO_VBLANK=<unset> __GL_SORT_FBCONFIGS=<unset> __GL_YIELD=<unset>
+   0.033 Running in headless mode
+   0.033 Audio is disabled
+   0.034 Info ModManager.cpp:455: FeatureFlag: expansion, expansion-shaders, freezing, quality, rail-bridges, segmented-units, space-travel, spoiling
+   0.036 Loading mod core 0.0.0 (data.lua)
+   0.045 Loading mod base 2.1.25 (data.lua)
+   0.126 Loading mod elevated-rails 2.1.25 (data.lua)
+   0.139 Loading mod recycler 2.1.25 (data.lua)
+   0.145 Loading mod quality 2.1.25 (data.lua)
+   0.149 Loading mod space-age 2.1.25 (data.lua)
+   0.244 Loading mod base 2.1.25 (data-updates.lua)
+   0.251 Loading mod recycler 2.1.25 (data-updates.lua)
+   0.261 Loading mod quality 2.1.25 (data-updates.lua)
+   0.267 Loading mod space-age 2.1.25 (data-updates.lua)
+   0.318 Checksum for core: 3872468720
+   0.319 Checksum of base: 139038227
+   0.319 Checksum of elevated-rails: 1429039930
+   0.319 Checksum of recycler: 3293728126
+   0.319 Checksum of quality: 4220722184
+   0.320 Checksum of space-age: 3286692524
+   0.565 Prototype list checksum: 4281504388
+   0.607 Info PlayerData.cpp:582: Local player-data.json unavailable
+   0.609 Info GlobalContext.cpp:1347: Resetting config.
+   0.610 Factorio initialised
+Mods synced
+   0.688 Goodbye

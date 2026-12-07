@@ -1,0 +1,44 @@
+lignes totales: 1887
+format d'une ligne: 03119a3415651e0017c74b58c04776937b71c69b7e388b4d5219a32163c212b3  factorio_linux_2.1.26.tar.xz
+headless x64: 91 versions, de 2.0.7 a 2.1.26
+  branches: 2.0(71) 2.1(20) 
+headless arm64: 9 versions, de 2.1.18 a 2.1.26
+  branches: 2.1(9) 
+familles de fichiers (prefixe avant la version):
+    117 core-win64
+    117 core-mac
+    117 core-linux64
+     93 core_expansion-linux_headless64
+     92 core_expansion-win64
+     92 core_expansion-mac
+     92 core_expansion-linux64
+     91 factorio_mac
+     91 factorio_linux
+     91 factorio-space-age_mac
+     91 factorio-space-age_linux
+     91 factorio-headless_linux
+     91 Setup_FactorioSpaceAge
+     91 Setup_Factorio
+     90 factorio_win
+     90 factorio-space-age_win
+     25 factorio_headless_x64
+     25 factorio_alpha_x64
+     25 factorio_alpha
+     25 core-linux_headless64
+     25 Setup_Factorio_x64
+     25 Factorio_x64
+     23 factorio_demo_x64
+     23 factorio_demo
+     23 Setup_FactorioDemo_x64
+     23 FactorioDemo_x64
+     14 factorio-demo_win
+     14 factorio-demo_mac
+     14 factorio-demo_linux
+     14 Setup_FactorioDemo
+      9 factorio_linux-arm64
+      9 factorio-space-age_linux-arm64
+      9 factorio-headless_linux-arm64
+      8 core_expansion-linux_headless-arm64
+      8 core_expansion-linux-arm64
+      8 core-linux-arm64
+      2 factorio-demo_linux-arm64

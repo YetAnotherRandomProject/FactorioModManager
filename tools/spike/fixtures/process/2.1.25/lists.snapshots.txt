@@ -1,0 +1,371 @@
+=== avant demarrage
+--- server-adminlist.json (mtime 2026-12-07 02:50:11.739)
+["admin1"]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:11.739)
+["alice"]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:11.739)
+[{"username": "mallory", "reason": "spike"}]
+
+=== apres demarrage
+--- server-adminlist.json (mtime 2026-12-07 02:50:11.739)
+["admin1"]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:11.739)
+["alice"]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:11.739)
+[{"username": "mallory", "reason": "spike"}]
+
+=== apres /whitelist get
+--- server-adminlist.json (mtime 2026-12-07 02:50:11.739)
+["admin1"]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:11.739)
+["alice"]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:11.739)
+[{"username": "mallory", "reason": "spike"}]
+
+=== apres /whitelist add bob
+--- server-adminlist.json (mtime 2026-12-07 02:50:11.739)
+["admin1"]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:16.555)
+
+[
+  "alice",
+  "bob"
+]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:11.739)
+[{"username": "mallory", "reason": "spike"}]
+
+=== apres /whitelist remove alice
+--- server-adminlist.json (mtime 2026-12-07 02:50:11.739)
+["admin1"]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:18.040)
+
+[
+  "bob"
+]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:11.739)
+[{"username": "mallory", "reason": "spike"}]
+
+=== apres /whitelist get
+--- server-adminlist.json (mtime 2026-12-07 02:50:11.739)
+["admin1"]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:18.040)
+
+[
+  "bob"
+]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:11.739)
+[{"username": "mallory", "reason": "spike"}]
+
+=== apres /whitelist enable
+--- server-adminlist.json (mtime 2026-12-07 02:50:11.739)
+["admin1"]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:18.040)
+
+[
+  "bob"
+]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:11.739)
+[{"username": "mallory", "reason": "spike"}]
+
+=== apres /whitelist disable
+--- server-adminlist.json (mtime 2026-12-07 02:50:11.739)
+["admin1"]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:18.040)
+
+[
+  "bob"
+]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:11.739)
+[{"username": "mallory", "reason": "spike"}]
+
+=== apres /whitelist
+--- server-adminlist.json (mtime 2026-12-07 02:50:11.739)
+["admin1"]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:18.040)
+
+[
+  "bob"
+]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:11.739)
+[{"username": "mallory", "reason": "spike"}]
+
+=== apres /ban carol griefing de test
+--- server-adminlist.json (mtime 2026-12-07 02:50:11.739)
+["admin1"]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:18.040)
+
+[
+  "bob"
+]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:25.304)
+
+[
+  
+  {
+    "username": "carol",
+    "reason": "griefing de test"
+  },
+  
+  {
+    "username": "mallory",
+    "reason": "spike"
+  }
+]
+
+=== apres /bans
+--- server-adminlist.json (mtime 2026-12-07 02:50:11.739)
+["admin1"]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:18.040)
+
+[
+  "bob"
+]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:25.304)
+
+[
+  
+  {
+    "username": "carol",
+    "reason": "griefing de test"
+  },
+  
+  {
+    "username": "mallory",
+    "reason": "spike"
+  }
+]
+
+=== apres /unban mallory
+--- server-adminlist.json (mtime 2026-12-07 02:50:11.739)
+["admin1"]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:18.040)
+
+[
+  "bob"
+]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:28.204)
+
+[
+  
+  {
+    "username": "carol",
+    "reason": "griefing de test"
+  }
+]
+
+=== apres /bans
+--- server-adminlist.json (mtime 2026-12-07 02:50:11.739)
+["admin1"]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:18.040)
+
+[
+  "bob"
+]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:28.204)
+
+[
+  
+  {
+    "username": "carol",
+    "reason": "griefing de test"
+  }
+]
+
+=== apres /kick carol
+--- server-adminlist.json (mtime 2026-12-07 02:50:11.739)
+["admin1"]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:18.040)
+
+[
+  "bob"
+]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:28.204)
+
+[
+  
+  {
+    "username": "carol",
+    "reason": "griefing de test"
+  }
+]
+
+=== apres /promote dave
+--- server-adminlist.json (mtime 2026-12-07 02:50:32.568)
+
+[
+  "admin1",
+  "dave"
+]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:18.040)
+
+[
+  "bob"
+]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:28.204)
+
+[
+  
+  {
+    "username": "carol",
+    "reason": "griefing de test"
+  }
+]
+
+=== apres /admins
+--- server-adminlist.json (mtime 2026-12-07 02:50:32.568)
+
+[
+  "admin1",
+  "dave"
+]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:18.040)
+
+[
+  "bob"
+]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:28.204)
+
+[
+  
+  {
+    "username": "carol",
+    "reason": "griefing de test"
+  }
+]
+
+=== apres /demote admin1
+--- server-adminlist.json (mtime 2026-12-07 02:50:35.484)
+
+[
+  "dave"
+]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:18.040)
+
+[
+  "bob"
+]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:28.204)
+
+[
+  
+  {
+    "username": "carol",
+    "reason": "griefing de test"
+  }
+]
+
+=== apres /admins
+--- server-adminlist.json (mtime 2026-12-07 02:50:35.484)
+
+[
+  "dave"
+]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:18.040)
+
+[
+  "bob"
+]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:28.204)
+
+[
+  
+  {
+    "username": "carol",
+    "reason": "griefing de test"
+  }
+]
+
+=== apres /purge carol
+--- server-adminlist.json (mtime 2026-12-07 02:50:35.484)
+
+[
+  "dave"
+]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:18.040)
+
+[
+  "bob"
+]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:28.204)
+
+[
+  
+  {
+    "username": "carol",
+    "reason": "griefing de test"
+  }
+]
+
+=== apres arret (SIGINT, code 0)
+--- server-adminlist.json (mtime 2026-12-07 02:50:35.484)
+
+[
+  "dave"
+]
+
+--- server-whitelist.json (mtime 2026-12-07 02:50:18.040)
+
+[
+  "bob"
+]
+
+--- server-banlist.json (mtime 2026-12-07 02:50:28.204)
+
+[
+  
+  {
+    "username": "carol",
+    "reason": "griefing de test"
+  }
+]
+
+--- lignes [TAG] de stdout
+58:2026-12-07 02:50:25 [BAN] carol (not on map) was banned by <server>. Reason: griefing de test.
+61:2026-12-07 02:50:28 [UNBANNED] mallory was unbanned by <server>.
+65:2026-12-07 02:50:32 [PROMOTE] dave was added to the admin list by <server> and will be promoted upon joining the game.
+68:2026-12-07 02:50:35 [DEMOTE] admin1 was removed from the admin list by <server> and will no longer be promoted upon joining the game.
+--- console.log
+=== Log opened 2026-12-07 02:50:13 ===
+2026-12-07 02:50:25 [BAN] carol (not on map) was banned by <server>. Reason: griefing de test.
+2026-12-07 02:50:28 [UNBANNED] mallory was unbanned by <server>.
+2026-12-07 02:50:32 [PROMOTE] dave was added to the admin list by <server> and will be promoted upon joining the game.
+2026-12-07 02:50:35 [DEMOTE] admin1 was removed from the admin list by <server> and will no longer be promoted upon joining the game.
+=== Log closed 2026-12-07 02:50:38 ===

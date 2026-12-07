@@ -1,0 +1,30 @@
+=== KillMode=control-group, arret par stop (systemd 252, Factorio 2.1.25)
+fin de l'unite et du jeu : 0.69 s apres l'action ; etat final : inactive ; Result=success ; ExecMainStatus=0
+--- saves (main.zip copie de la carte de test : 15254289 octets)
+main.zip size=15345369 mtime=02:33:38.889 zip=ok
+--- journal du jeu apres l'action
+   3.120 Received SIGTERM, shutting down
+   3.120 Quitting: signal.
+   3.120 Info MainLoop.cpp:447: Saving map as <wd>/systemd-control-group-stop/saves/main.zip
+   3.131 Info MainLoop.cpp:458: Saving progress: 0.005368%
+   3.518 Info MainLoop.cpp:458: Saving progress: 100.000000%
+   3.530 Info ServerMultiplayerManager.cpp:120: Disconnecting multiplayer connection.
+   3.530 Info ServerMultiplayerManager.cpp:809: updateTick(160) changing state from(InGame) to(DisconnectingScheduled)
+   3.563 Info ServerMultiplayerManager.cpp:809: updateTick(160) changing state from(DisconnectingScheduled) to(Disconnecting)
+   3.597 Info ServerMultiplayerManager.cpp:809: updateTick(160) changing state from(Disconnecting) to(Disconnected)
+   3.597 Info ServerMultiplayerManager.cpp:147: Quitting multiplayer connection.
+   3.597 Info ServerMultiplayerManager.cpp:809: updateTick(160) changing state from(Disconnected) to(Closed)
+   3.597 Info ServerMultiplayerManager.cpp:167: Deleting active scenario (global = true).
+   3.734 Info UDPSocket.cpp:261: Closing socket
+   3.734 Info UDPSocket.cpp:291: Socket closed
+   3.781 Goodbye
+--- journal du faux manager
+[fakemgr 1796610815.360 pid=36825] jeu lance pid=36830
+[fakemgr 1796610818.487 pid=36825] signal 15 recu : SIGINT au jeu, budget 165 s
+[fakemgr 1796610819.163 pid=36825] jeu sorti, code 0 (0.68 s apres le signal)
+--- journalctl -u fmm-spike
+02:33:35.337658 dc782f48a861 systemd[1]: Started fmm-spike.service - fmm spike (control-group).
+02:33:38.486894 dc782f48a861 systemd[1]: Stopping fmm-spike.service - fmm spike (control-group)...
+02:33:39.166888 dc782f48a861 systemd[1]: fmm-spike.service: Deactivated successfully.
+02:33:39.167060 dc782f48a861 systemd[1]: Stopped fmm-spike.service - fmm spike (control-group).
+02:33:39.167201 dc782f48a861 systemd[1]: fmm-spike.service: Consumed 4.559s CPU time.

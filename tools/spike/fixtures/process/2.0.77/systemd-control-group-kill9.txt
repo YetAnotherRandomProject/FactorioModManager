@@ -1,0 +1,29 @@
+=== KillMode=control-group, arret par kill9 (systemd 252, Factorio 2.0.77)
+fin de l'unite et du jeu : 0.92 s apres l'action ; etat final : failed ; Result=signal ; ExecMainStatus=9
+--- saves (main.zip copie de la carte de test : 13696470 octets)
+main.zip size=13845608 mtime=00:06:03.136 zip=ok
+--- journal du jeu apres l'action
+   3.023 Received SIGINT, shutting down
+   3.023 Error InterruptibleStdioStream.cpp:55: Got EOF on stdin; closing
+   3.023 Quitting: signal.
+   3.023 Info MainLoop.cpp:437: Saving map as <wd>/systemd-control-group-kill9/saves/main.zip
+   3.024 Received SIGTERM, shutting down
+   3.045 Info MainLoop.cpp:448: Saving progress: 0.005352%
+   3.525 Info MainLoop.cpp:448: Saving progress: 100.000000%
+   3.541 Info ServerMultiplayerManager.cpp:119: Disconnecting multiplayer connection.
+   3.541 Info ServerMultiplayerManager.cpp:808: updateTick(171) changing state from(InGame) to(DisconnectingScheduled)
+   3.574 Info ServerMultiplayerManager.cpp:808: updateTick(171) changing state from(DisconnectingScheduled) to(Disconnecting)
+   3.608 Info ServerMultiplayerManager.cpp:808: updateTick(171) changing state from(Disconnecting) to(Disconnected)
+   3.608 Info ServerMultiplayerManager.cpp:146: Quitting multiplayer connection.
+   3.608 Info ServerMultiplayerManager.cpp:808: updateTick(171) changing state from(Disconnected) to(Closed)
+   3.608 Info ServerMultiplayerManager.cpp:166: Deleting active scenario (global = true).
+   3.833 Info UDPSocket.cpp:238: Closing socket
+   3.833 Info UDPSocket.cpp:268: Socket closed
+   3.879 Goodbye
+--- journal du faux manager
+[fakemgr 1796601959.599 pid=36983] jeu lance pid=36988
+--- journalctl -u fmm-spike
+00:05:59.578009 5910f6e8a32b systemd[1]: Started fmm-spike.service - fmm spike (control-group).
+00:06:02.627188 5910f6e8a32b systemd[1]: fmm-spike.service: Main process exited, code=killed, status=9/KILL
+00:06:03.491193 5910f6e8a32b systemd[1]: fmm-spike.service: Failed with result 'signal'.
+00:06:03.491422 5910f6e8a32b systemd[1]: fmm-spike.service: Consumed 4.411s CPU time.

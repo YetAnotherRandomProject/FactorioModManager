@@ -1,0 +1,66 @@
+   0.000 2026-12-07 02:33:09; Factorio 2.0.77 (build 84539, linux64, headless, space-age)
+   0.000 Operating system: Linux
+   0.000 Program arguments: "<install>/bin/x64/factorio" "--config" "<wd>/quit/config/config.ini" "--server-settings" "<wd>/quit/server-settings.json" "--port" "34197" "--console-log" "<wd>/quit/console.log" "--rcon-port" "27107" "--rcon-password" <private> "--start-server" "<wd>/quit/saves/main.zip" 
+   0.000 Config path: <wd>/quit/config/config.ini
+   0.000 Read data path: <install>/data
+   0.000 Write data path: <wd>/quit [711013/1031018MB]
+   0.000 Binaries path: <install>/bin
+   0.004 System info: [CPU: AMD Ryzen 9 9950X3D 16-Core Processor, 32 cores, RAM: 24028 MB]
+   0.004 Environment: DISPLAY=<unset> WAYLAND_DISPLAY=<unset> DESKTOP_SESSION=<unset> XDG_SESSION_DESKTOP=<unset> XDG_CURRENT_DESKTOP=<unset> SDL_VIDEODRIVER=<unset> __GL_FSAA_MODE=<unset> __GL_LOG_MAX_ANISO=<unset> __GL_SYNC_TO_VBLANK=<unset> __GL_SORT_FBCONFIGS=<unset> __GL_YIELD=<unset>
+   0.004 Running in headless mode
+   0.004 Audio is disabled
+   0.005 Info ModManager.cpp:449: FeatureFlag expansion-shaders = true
+   0.005 Info ModManager.cpp:449: FeatureFlag freezing = true
+   0.005 Info ModManager.cpp:449: FeatureFlag quality = true
+   0.005 Info ModManager.cpp:449: FeatureFlag rail-bridges = true
+   0.005 Info ModManager.cpp:449: FeatureFlag segmented-units = true
+   0.005 Info ModManager.cpp:449: FeatureFlag space-travel = true
+   0.005 Info ModManager.cpp:449: FeatureFlag spoiling = true
+   0.007 Loading mod core 0.0.0 (data.lua)
+   0.016 Loading mod base 2.0.77 (data.lua)
+   0.098 Loading mod elevated-rails 2.0.77 (data.lua)
+   0.110 Loading mod quality 2.0.77 (data.lua)
+   0.118 Loading mod space-age 2.0.77 (data.lua)
+   0.212 Loading mod base 2.0.77 (data-updates.lua)
+   0.221 Loading mod quality 2.0.77 (data-updates.lua)
+   0.234 Loading mod space-age 2.0.77 (data-updates.lua)
+   0.297 Checksum for core: 4187927925
+   0.297 Checksum of base: 1879415942
+   0.297 Checksum of elevated-rails: 70351106
+   0.297 Checksum of quality: 1142589254
+   0.297 Checksum of space-age: 1510664043
+   0.596 Prototype list checksum: 3295867752
+   0.650 Info PlayerData.cpp:66: Local player-data.json unavailable
+   0.650 Info PlayerData.cpp:71: Cloud player-data.json unavailable
+   0.651 Info GlobalContext.cpp:1300: Resetting config.
+   0.651 Factorio initialised
+   0.651 Info ServerSynchronizer.cpp:22: nextHeartbeatSequenceNumber(0) initialized Synchronizer nextTickClosureTick(0).
+   0.651 Info ServerMultiplayerManager.cpp:808: updateTick(18446744073709551615) changing state from(Ready) to(PreparedToHostGame)
+   0.651 Info ServerMultiplayerManager.cpp:808: updateTick(18446744073709551615) changing state from(PreparedToHostGame) to(CreatingGame)
+   0.651 Loading map <wd>/quit/saves/main.zip: 869247 bytes.
+   0.667 Loading level.dat: 1055376 bytes.
+   0.667 Info Scenario.cpp:154: Map version 2.0.77-0
+   0.681 Blueprint storage "blueprint-storage-2.dat" was not found, trying to load previous version storage "blueprint-storage.dat"
+   0.681 Loading script.dat: 1211 bytes.
+   0.683 Checksum for script __level__/control.lua: 2722821277
+   0.684 Info UDPSocket.cpp:38: Opening socket at (IP ADDR:({0.0.0.0:34197}))
+   0.684 Hosting game at IP ADDR:({0.0.0.0:34197})
+   0.684 Info ServerMultiplayerManager.cpp:808: updateTick(0) changing state from(CreatingGame) to(InGame)
+   0.684 Error InterruptibleStdioStream.cpp:55: Got EOF on stdin; closing
+   0.685 Info RemoteCommandProcessor.cpp:126: Starting RCON interface at IP ADDR:({0.0.0.0:27107})
+   0.685 Info CommandLineMultiplayer.cpp:292: Maximum segment size = 100; minimum segment size = 25; maximum-segment-size peer count = 10; minimum-segment-size peer count = 20
+   3.793 Info RemoteCommandProcessor.cpp:245: New RCON connection from IP ADDR:({127.0.0.1:54914})
+   3.802 Quitting: remote-quit.
+   3.802 Info MainLoop.cpp:437: Saving map as <wd>/quit/saves/main.zip
+   3.815 Info MainLoop.cpp:448: Saving progress: 0.239234%
+   3.830 Info MainLoop.cpp:448: Saving progress: 100.000000%
+   3.840 Info ServerMultiplayerManager.cpp:119: Disconnecting multiplayer connection.
+   3.840 Info ServerMultiplayerManager.cpp:808: updateTick(186) changing state from(InGame) to(DisconnectingScheduled)
+   3.874 Info ServerMultiplayerManager.cpp:808: updateTick(186) changing state from(DisconnectingScheduled) to(Disconnecting)
+   3.907 Info ServerMultiplayerManager.cpp:808: updateTick(186) changing state from(Disconnecting) to(Disconnected)
+   3.907 Info ServerMultiplayerManager.cpp:146: Quitting multiplayer connection.
+   3.907 Info ServerMultiplayerManager.cpp:808: updateTick(186) changing state from(Disconnected) to(Closed)
+   3.907 Info ServerMultiplayerManager.cpp:166: Deleting active scenario (global = true).
+   4.090 Info UDPSocket.cpp:238: Closing socket
+   4.090 Info UDPSocket.cpp:268: Socket closed
+   4.129 Goodbye

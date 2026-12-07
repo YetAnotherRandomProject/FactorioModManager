@@ -1,0 +1,23 @@
+=== authentification reussie (--json) puis /version
+auth: {"auth_ok": true, "auth_packets": [{"id": 1, "type": 2, "size": 10, "body": ""}]}
+cmd: /version paquets: [(2, 0, 17, True)] corps: '2.0.77\n'
+=== UTF-8 : /config get description (server-settings : accentué ✓ ünï)
+>>> /config get description
+Server description: accentué ✓ ünï
+>>> 
+>>>    
+>>> chat accentué é
+=== deux connexions simultanees, commande avant auth
+auth a: True  auth b: True
+a /version -> '2.0.77\n'
+b /time    -> '11 seconds\n'
+a /time    -> '11 seconds\n'
+commande avant auth -> aucune reponse en 3 s
+--- lignes RCON du journal
+50:   0.579 Info RemoteCommandProcessor.cpp:126: Starting RCON interface at IP ADDR:({0.0.0.0:27116})
+52:   0.661 Info RemoteCommandProcessor.cpp:245: New RCON connection from IP ADDR:({127.0.0.1:56460})
+53:   0.990 Info RemoteCommandProcessor.cpp:245: New RCON connection from IP ADDR:({127.0.0.1:56472})
+55:  11.949 Info RemoteCommandProcessor.cpp:245: New RCON connection from IP ADDR:({127.0.0.1:43572})
+56:  11.949 Info RemoteCommandProcessor.cpp:245: New RCON connection from IP ADDR:({127.0.0.1:43574})
+57:  12.595 Info RemoteCommandProcessor.cpp:245: New RCON connection from IP ADDR:({127.0.0.1:43582})
+code de sortie : 0

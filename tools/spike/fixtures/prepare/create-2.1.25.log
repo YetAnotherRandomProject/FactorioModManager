@@ -1,0 +1,40 @@
+   0.001 2026-12-07 02:52:52; Factorio 2.1.25 (build 88022, linux64, headless, space-age)
+   0.002 Operating system: Linux
+   0.002 Program arguments: "<spike>/.cache/factorio-2.1.25/bin/x64/factorio" "--config" "<spike>/.work/prepare-create-2.1.25/config/config.ini" "--create" "<spike>/.work/prepare-create-2.1.25/saves/vanilla.zip" 
+   0.002 Config path: <spike>/.work/prepare-create-2.1.25/config/config.ini
+   0.003 Read data path: <spike>/.cache/factorio-2.1.25/data
+   0.003 Write data path: <spike>/.work/prepare-create-2.1.25 [2496196/3814470MB]
+   0.004 Binaries path: <spike>/.cache/factorio-2.1.25/bin
+   0.009 System info: [CPU: AMD Ryzen 9 9950X3D 16-Core Processor, 32 cores, RAM: 24028 MB]
+   0.009 Environment: DISPLAY=<unset> WAYLAND_DISPLAY=<unset> DESKTOP_SESSION=<unset> XDG_SESSION_DESKTOP=<unset> XDG_CURRENT_DESKTOP=<unset> SDL_VIDEO_DRIVER=<unset> SDL_ENABLE_STEAM_SCREEN_KEYBOARD=<unset> SteamDeck=<unset> __GL_FSAA_MODE=<unset> __GL_LOG_MAX_ANISO=<unset> __GL_SYNC_TO_VBLANK=<unset> __GL_SORT_FBCONFIGS=<unset> __GL_YIELD=<unset>
+   0.011 Running in headless mode
+   0.011 Audio is disabled
+   0.012 Info ModManager.cpp:455: FeatureFlag: expansion, expansion-shaders, freezing, quality, rail-bridges, segmented-units, space-travel, spoiling
+   0.015 Loading mod core 0.0.0 (data.lua)
+   0.024 Loading mod base 2.1.25 (data.lua)
+   0.101 Loading mod elevated-rails 2.1.25 (data.lua)
+   0.118 Loading mod recycler 2.1.25 (data.lua)
+   0.124 Loading mod quality 2.1.25 (data.lua)
+   0.129 Loading mod space-age 2.1.25 (data.lua)
+   0.223 Loading mod base 2.1.25 (data-updates.lua)
+   0.230 Loading mod recycler 2.1.25 (data-updates.lua)
+   0.241 Loading mod quality 2.1.25 (data-updates.lua)
+   0.248 Loading mod space-age 2.1.25 (data-updates.lua)
+   0.303 Checksum for core: 3872468720
+   0.303 Checksum of base: 139038227
+   0.303 Checksum of elevated-rails: 1429039930
+   0.303 Checksum of recycler: 3293728126
+   0.304 Checksum of quality: 4220722184
+   0.304 Checksum of space-age: 3286692524
+   0.566 Prototype list checksum: 4281504388
+   0.609 Info PlayerData.cpp:582: Local player-data.json unavailable
+   0.610 Info GlobalContext.cpp:1347: Resetting config.
+   0.610 Factorio initialised
+   0.611 Info Create.cpp:32: Creating new map <spike>/.work/prepare-create-2.1.25/saves/vanilla.zip
+   0.623 Blueprint storage "blueprint-storage-2.dat" was not found, trying to load previous version storage "blueprint-storage.dat"
+   1.921 Loading level.dat: 886842 bytes.
+   1.922 Info Scenario.cpp:153: Map version 2.1.25-10
+   1.964 Blueprint storage "blueprint-storage-2.dat" was not found, trying to load previous version storage "blueprint-storage.dat"
+   1.999 Checksum for script __level__/control.lua: 2385776952
+Done.
+   3.350 Goodbye

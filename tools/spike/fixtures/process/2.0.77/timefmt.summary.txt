@@ -1,0 +1,30 @@
+=== vitesse normale
+02:38:34.356  
+02:38:36.691  2 seconds
+02:38:39.023  4 seconds
+=== game.speed = 1000 (UPS limite par le CPU) ; date | /time | game.tick
+02:38:42.023  9 seconds | 657
+02:38:47.700  39 seconds | 2462
+02:38:53.386  1 minute and 9 seconds | 4287
+02:38:59.060  1 minute and 39 seconds | 6102
+02:39:04.728  2 minutes and 10 seconds | 7917
+02:39:10.412  2 minutes and 40 seconds | 9727
+02:39:16.091  3 minutes and 10 seconds | 11542
+02:39:21.760  3 minutes and 41 seconds | 13377
+02:39:27.447  4 minutes and 11 seconds | 15192
+02:39:33.115  4 minutes and 41 seconds | 17012
+02:39:38.797  5 minutes and 12 seconds | 18867
+02:39:44.473  5 minutes and 42 seconds | 20687
+02:39:50.136  6 minutes and 13 seconds | 22507
+02:39:55.815  6 minutes and 43 seconds | 24322
+02:40:01.508  7 minutes and 14 seconds | 26202
+02:40:07.187  7 minutes and 46 seconds | 28077
+02:40:12.854  8 minutes and 16 seconds | 29922
+02:40:18.541  8 minutes and 48 seconds | 31812
+02:40:24.225  9 minutes and 19 seconds | 33672
+02:40:29.896  9 minutes and 49 seconds | 35507
+02:40:35.578  10 minutes and 21 seconds | 37372
+02:40:41.263  10 minutes and 52 seconds | 39267
+02:40:46.932  11 minutes and 24 seconds | 41152
+02:40:52.619  11 minutes and 55 seconds | 43022
+code de sortie : 0

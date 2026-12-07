@@ -1,0 +1,106 @@
+=== vitesse normale
+23:54:40.653  
+23:54:43.009  2 seconds
+23:54:45.358  4 seconds
+=== game.speed = 1000 (UPS limite par le CPU) ; date | /time | game.tick
+23:54:48.392  9 seconds | 721
+23:54:54.114  51 seconds | 3256
+23:54:59.790  1 minute and 33 seconds | 5721
+23:55:05.463  2 minutes and 12 seconds | 8106
+23:55:11.139  2 minutes and 56 seconds | 10766
+23:55:16.826  3 minutes and 39 seconds | 13336
+23:55:22.517  4 minutes and 22 seconds | 15871
+23:55:28.209  5 minutes and 1 second | 18236
+23:55:33.893  5 minutes and 41 seconds | 20641
+23:55:39.575  6 minutes and 23 seconds | 23161
+23:55:45.265  7 minutes and 6 seconds | 25756
+23:55:50.942  7 minutes and 49 seconds | 28336
+23:55:56.627  8 minutes and 33 seconds | 30971
+23:56:02.312  9 minutes and 18 seconds | 33666
+23:56:08.010  10 minutes and 2 seconds | 36291
+23:56:13.679  10 minutes and 47 seconds | 38981
+23:56:19.368  11 minutes and 31 seconds | 41661
+23:56:25.046  12 minutes and 14 seconds | 44251
+23:56:30.721  12 minutes and 55 seconds | 46656
+23:56:36.408  13 minutes and 38 seconds | 49256
+23:56:42.086  14 minutes and 23 seconds | 52001
+23:56:47.763  15 minutes and 9 seconds | 54706
+23:56:53.445  15 minutes and 51 seconds | 57256
+23:56:59.129  16 minutes and 33 seconds | 59736
+23:57:04.817  17 minutes and 15 seconds | 62276
+23:57:10.511  17 minutes and 57 seconds | 64776
+23:57:16.196  18 minutes and 39 seconds | 67331
+23:57:21.866  19 minutes and 22 seconds | 69891
+23:57:27.559  20 minutes and 2 seconds | 72316
+23:57:33.243  20 minutes and 44 seconds | 74821
+23:57:38.919  21 minutes and 26 seconds | 77326
+23:57:44.604  22 minutes and 7 seconds | 79771
+23:57:50.304  22 minutes and 48 seconds | 82276
+23:57:55.988  23 minutes and 30 seconds | 84741
+23:58:01.671  24 minutes and 10 seconds | 87206
+23:58:07.357  24 minutes and 52 seconds | 89696
+23:58:13.049  25 minutes and 33 seconds | 92161
+23:58:18.732  26 minutes and 14 seconds | 94636
+23:58:24.408  26 minutes and 55 seconds | 97106
+23:58:30.107  27 minutes and 38 seconds | 99641
+23:58:35.790  28 minutes and 20 seconds | 102141
+23:58:41.472  29 minutes | 104586
+23:58:47.160  29 minutes and 41 seconds | 107026
+23:58:52.851  30 minutes and 21 seconds | 109461
+23:58:58.552  31 minutes and 3 seconds | 111981
+23:59:04.251  31 minutes and 44 seconds | 114411
+23:59:09.920  32 minutes and 27 seconds | 116991
+23:59:15.594  33 minutes and 11 seconds | 119626
+23:59:21.271  33 minutes and 55 seconds | 122291
+23:59:26.942  34 minutes and 39 seconds | 124891
+23:59:32.617  35 minutes and 23 seconds | 127526
+23:59:38.298  36 minutes and 7 seconds | 130201
+23:59:44.002  36 minutes and 51 seconds | 132831
+23:59:49.675  37 minutes and 36 seconds | 135531
+23:59:55.357  38 minutes and 21 seconds | 138221
+00:00:01.029  39 minutes and 4 seconds | 140801
+00:00:06.706  39 minutes and 47 seconds | 143411
+00:00:12.394  40 minutes and 31 seconds | 146051
+00:00:18.072  41 minutes and 16 seconds | 148736
+00:00:23.758  42 minutes | 151366
+00:00:29.436  42 minutes and 41 seconds | 153856
+00:00:35.117  43 minutes and 23 seconds | 156366
+00:00:40.781  44 minutes and 7 seconds | 158981
+00:00:46.468  44 minutes and 50 seconds | 161606
+00:00:52.147  45 minutes and 35 seconds | 164281
+00:00:57.834  46 minutes and 19 seconds | 166926
+00:01:03.513  47 minutes and 3 seconds | 169556
+00:01:09.185  47 minutes and 47 seconds | 172201
+00:01:14.867  48 minutes and 31 seconds | 174821
+00:01:20.532  49 minutes and 16 seconds | 177541
+00:01:26.211  50 minutes | 180156
+00:01:31.879  50 minutes and 44 seconds | 182801
+00:01:37.563  51 minutes and 27 seconds | 185421
+00:01:43.232  52 minutes and 12 seconds | 188081
+00:01:48.908  52 minutes and 55 seconds | 190696
+00:01:54.599  53 minutes and 41 seconds | 193441
+00:02:00.270  54 minutes and 25 seconds | 196116
+00:02:05.952  55 minutes and 10 seconds | 198771
+00:02:11.629  55 minutes and 53 seconds | 201396
+00:02:17.308  56 minutes and 38 seconds | 204071
+00:02:22.978  57 minutes and 22 seconds | 206721
+00:02:28.660  58 minutes and 7 seconds | 209396
+00:02:34.326  58 minutes and 49 seconds | 211911
+00:02:39.990  59 minutes and 33 seconds | 214581
+00:02:45.654  1 hour and 18 seconds | 217266
+00:02:51.327  1 hour, 1 minute and 3 seconds | 219996
+00:02:57.004  1 hour, 1 minute and 45 seconds | 222476
+00:03:02.681  1 hour, 2 minutes and 28 seconds | 225086
+00:03:08.363  1 hour, 3 minutes and 13 seconds | 227751
+00:03:14.055  1 hour, 3 minutes and 57 seconds | 230396
+00:03:19.736  1 hour, 4 minutes and 42 seconds | 233116
+00:03:25.417  1 hour, 5 minutes and 28 seconds | 235861
+00:03:31.107  1 hour, 6 minutes and 13 seconds | 238601
+00:03:36.784  1 hour, 6 minutes and 59 seconds | 241351
+00:03:42.459  1 hour, 7 minutes and 45 seconds | 244091
+00:03:48.134  1 hour, 8 minutes and 32 seconds | 246881
+00:03:53.810  1 hour, 9 minutes and 16 seconds | 249551
+00:03:59.485  1 hour, 10 minutes and 2 seconds | 252336
+00:04:05.151  1 hour, 10 minutes and 49 seconds | 255141
+00:04:10.821  1 hour, 11 minutes and 34 seconds | 257851
+code de sortie : 0

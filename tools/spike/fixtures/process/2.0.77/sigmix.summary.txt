@@ -1,0 +1,26 @@
+=== SIGTERM puis SIGINT +0.1 s -> sortie en 0.54 s ; code 0
+main.zip size=8501155 mtime=2026-12-07 02:38:26.737 zip=ok
+   2.846 Received SIGTERM, shutting down
+   2.846 Quitting: signal.
+   2.846 Info MainLoop.cpp:437: Saving map as <wd>/sigmix-TERM-INT/saves/main.zip
+   2.872 Info MainLoop.cpp:448: Saving progress: 0.012737%
+   2.949 Received SIGINT, shutting down
+   3.087 Info MainLoop.cpp:448: Saving progress: 100.000000%
+   3.355 Goodbye
+=== SIGINT puis SIGTERM +0.1 s -> sortie en 0.54 s ; code 0
+main.zip size=8501201 mtime=2026-12-07 02:38:30.205 zip=ok
+   2.848 Received SIGINT, shutting down
+   2.848 Quitting: signal.
+   2.848 Info MainLoop.cpp:437: Saving map as <wd>/sigmix-INT-TERM/saves/main.zip
+   2.868 Info MainLoop.cpp:448: Saving progress: 0.012737%
+   2.952 Received SIGTERM, shutting down
+   3.101 Info MainLoop.cpp:448: Saving progress: 100.000000%
+   3.378 Goodbye
+=== SIGTERM puis SIGTERM +0.1 s -> sortie en 0.13 s ; code 1
+main.tmp.zip size=3346432 mtime=2026-12-07 02:38:33.505 zip=illisible:BadZipFile
+main.zip size=8480272 mtime=2026-12-07 02:38:30.553 zip=ok
+   2.843 Received SIGTERM, shutting down
+   2.843 Quitting: signal.
+   2.843 Info MainLoop.cpp:437: Saving map as <wd>/sigmix-TERM-TERM/saves/main.zip
+   2.856 Info MainLoop.cpp:448: Saving progress: 0.012737%
+   2.950 Received second SIGTERM, terminating immediately

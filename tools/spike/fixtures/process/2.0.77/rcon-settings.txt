@@ -1,0 +1,28 @@
+>>> /config get max-players
+5
+>>> /config get afk-autokick
+Unknown config: afk-autokick
+>>> /config get autosave-interval
+Autosave every 10 minutes.
+>>> /config get name
+Server name: fmm-spike
+>>> /config get description
+Server description: spike process
+>>> /config get password
+The server currently doesn't have a password.
+>>> /config get visibility-public
+Public visibility: false.
+>>> /config get max-players
+5
+>>> /config get description
+Server description: spike process
+>>> /config get autosave-interval
+Autosave every 10 minutes.
+>>> /config set max-players 9
+Maximum number of players changed to 9.
+>>> /config get max-players
+9
+>>> /config set description par rcon
+Server description set to: par rcon
+>>> /config get description
+Server description: par rcon

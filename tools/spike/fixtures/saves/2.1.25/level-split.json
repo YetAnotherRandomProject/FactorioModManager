@@ -1,0 +1,223 @@
+{
+  "save": "s.zip",
+  "entries": [
+    {
+      "name": "s/level-init.dat",
+      "zip_method": "deflated",
+      "size": 1517225,
+      "zip_size": 661852
+    },
+    {
+      "name": "s/level.dat0",
+      "zip_method": "stored",
+      "size": 444056,
+      "zip_size": 444056,
+      "zlib_streams": 1,
+      "inflated": 1048576,
+      "trailing_bytes_not_zlib": 0
+    },
+    {
+      "name": "s/level.dat1",
+      "zip_method": "stored",
+      "size": 218007,
+      "zip_size": 218007,
+      "zlib_streams": 1,
+      "inflated": 468912,
+      "trailing_bytes_not_zlib": 0
+    },
+    {
+      "name": "s/level.datmetadata",
+      "zip_method": "deflated",
+      "size": 8,
+      "zip_size": 7
+    }
+  ],
+  "level": {
+    "level.dat0": {
+      "entry": "s/level.dat0",
+      "raw_size": 444056,
+      "raw_first_bytes": "78 01 94 5d 05 7c 5c c7 d1 df 7d 4f 96 41 8c 96",
+      "zlib": true,
+      "zlib_streams": 1,
+      "zlib_stream_sizes": [
+        {
+          "compressed": 444056,
+          "inflated": 1048576
+        }
+      ],
+      "trailing_bytes_not_zlib": 0,
+      "inflated_size": 1048576,
+      "inflated_first_bytes": "02 00 01 00 19 00 0a 00 00 00 08 66 72 65 65 70 6c 61 79 04 62 61 73 65",
+      "header": {
+        "game_version": "2.1.25",
+        "version_u16x4": [
+          2,
+          1,
+          25,
+          10
+        ],
+        "offset": 44,
+        "end": 127,
+        "mods": [
+          {
+            "name": "base",
+            "version": "2.1.25",
+            "crc": 139038227,
+            "entry_offset": 45,
+            "crc_offset": 53
+          },
+          {
+            "name": "elevated-rails",
+            "version": "2.1.25",
+            "crc": 1429039930,
+            "entry_offset": 57,
+            "crc_offset": 75
+          },
+          {
+            "name": "recycler",
+            "version": "2.1.25",
+            "crc": 3293728126,
+            "entry_offset": 79,
+            "crc_offset": 91
+          },
+          {
+            "name": "quality",
+            "version": "2.1.25",
+            "crc": 4220722184,
+            "entry_offset": 95,
+            "crc_offset": 106
+          },
+          {
+            "name": "space-age",
+            "version": "2.1.25",
+            "crc": 3286692524,
+            "entry_offset": 110,
+            "crc_offset": 123
+          }
+        ],
+        "after_mods_u32": 0,
+        "startup_settings_offset": 131,
+        "startup_settings": {},
+        "startup_settings_end": 137
+      },
+      "savefile_rs_result": {
+        "game_version": "2.1.25",
+        "mods": [
+          [
+            "base",
+            "2.1.25"
+          ],
+          [
+            "elevated-rails",
+            "2.1.25"
+          ],
+          [
+            "recycler",
+            "2.1.25"
+          ],
+          [
+            "quality",
+            "2.1.25"
+          ],
+          [
+            "space-age",
+            "2.1.25"
+          ]
+        ],
+        "error": null
+      },
+      "search": {}
+    },
+    "level-init.dat": {
+      "entry": "s/level-init.dat",
+      "raw_size": 1517225,
+      "raw_first_bytes": "02 00 01 00 19 00 0a 00 00 00 08 66 72 65 65 70",
+      "zlib": false,
+      "zlib_streams": 0,
+      "zlib_stream_sizes": [],
+      "trailing_bytes_not_zlib": null,
+      "inflated_size": 1517225,
+      "inflated_first_bytes": "02 00 01 00 19 00 0a 00 00 00 08 66 72 65 65 70 6c 61 79 04 62 61 73 65",
+      "header": {
+        "game_version": "2.1.25",
+        "version_u16x4": [
+          2,
+          1,
+          25,
+          10
+        ],
+        "offset": 44,
+        "end": 127,
+        "mods": [
+          {
+            "name": "base",
+            "version": "2.1.25",
+            "crc": 139038227,
+            "entry_offset": 45,
+            "crc_offset": 53
+          },
+          {
+            "name": "elevated-rails",
+            "version": "2.1.25",
+            "crc": 1429039930,
+            "entry_offset": 57,
+            "crc_offset": 75
+          },
+          {
+            "name": "recycler",
+            "version": "2.1.25",
+            "crc": 3293728126,
+            "entry_offset": 79,
+            "crc_offset": 91
+          },
+          {
+            "name": "quality",
+            "version": "2.1.25",
+            "crc": 4220722184,
+            "entry_offset": 95,
+            "crc_offset": 106
+          },
+          {
+            "name": "space-age",
+            "version": "2.1.25",
+            "crc": 3286692524,
+            "entry_offset": 110,
+            "crc_offset": 123
+          }
+        ],
+        "after_mods_u32": 0,
+        "startup_settings_offset": 131,
+        "startup_settings": {},
+        "startup_settings_end": 137
+      },
+      "savefile_rs_result": {
+        "game_version": "2.1.25",
+        "mods": [
+          [
+            "base",
+            "2.1.25"
+          ],
+          [
+            "elevated-rails",
+            "2.1.25"
+          ],
+          [
+            "recycler",
+            "2.1.25"
+          ],
+          [
+            "quality",
+            "2.1.25"
+          ],
+          [
+            "space-age",
+            "2.1.25"
+          ]
+        ],
+        "error": null
+      },
+      "search": {}
+    }
+  },
+  "savefile_rs_picks": "s/level-init.dat"
+}

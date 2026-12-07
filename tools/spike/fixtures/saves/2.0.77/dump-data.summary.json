@@ -1,0 +1,9 @@
+{
+  "top_level_types": 251,
+  "iron-chest.inventory_size (32 x fmm-spike-mult)": 96,
+  "transport-belt.speed (0.0625 si mode=fast)": 0.0625,
+  "item fmm-spike-widget present": true,
+  "item fmm-spike-gadget present": true,
+  "type space-platform-starter-pack present (Space Age)": true,
+  "taille_octets": 27795491
+}

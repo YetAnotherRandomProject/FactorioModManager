@@ -1,0 +1,21 @@
+version: 2.1.25 ; signal INT -> sortie en 0.33 s ; code de sortie 0
+--- saves avant
+main.zip size=873542 mtime=2026-12-07 02:32:58.576 zip=ok
+--- saves apres
+main.zip size=877256 mtime=2026-12-07 02:33:02.412 zip=ok
+--- journal apres le signal
+   3.784 Received SIGINT, shutting down
+   3.784 Quitting: signal.
+   3.784 Info MainLoop.cpp:447: Saving map as <wd>/sigint/saves/main.zip
+   3.800 Info MainLoop.cpp:458: Saving progress: 0.239234%
+   3.809 Info MainLoop.cpp:458: Saving progress: 100.000000%
+   3.823 Info ServerMultiplayerManager.cpp:120: Disconnecting multiplayer connection.
+   3.823 Info ServerMultiplayerManager.cpp:809: updateTick(183) changing state from(InGame) to(DisconnectingScheduled)
+   3.856 Info ServerMultiplayerManager.cpp:809: updateTick(183) changing state from(DisconnectingScheduled) to(Disconnecting)
+   3.890 Info ServerMultiplayerManager.cpp:809: updateTick(183) changing state from(Disconnecting) to(Disconnected)
+   3.890 Info ServerMultiplayerManager.cpp:147: Quitting multiplayer connection.
+   3.890 Info ServerMultiplayerManager.cpp:809: updateTick(183) changing state from(Disconnected) to(Closed)
+   3.890 Info ServerMultiplayerManager.cpp:167: Deleting active scenario (global = true).
+   4.022 Info UDPSocket.cpp:261: Closing socket
+   4.022 Info UDPSocket.cpp:291: Socket closed
+   4.075 Goodbye

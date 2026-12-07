@@ -1,0 +1,8 @@
+https://factorio.com/get-download/2.1.25/headless/linux64 -> 302 https://dl.factorio.com/releases/2.1.25_01m7hwvwqcejtsshk5ej77yzag/factorio-headless_linux_2.1.25.tar.xz
+https://factorio.com/get-download/2.1.25/headless/linux-arm64 -> 302 https://dl.factorio.com/releases/2.1.25_01m7hwvwqcejtsshk5ej77yzag/factorio-headless_linux-arm64_2.1.25.tar.xz
+https://factorio.com/get-download/2.0.77/headless/linux64 -> 302 https://dl.factorio.com/releases/2.0.77_01ks5apdksfhx9ym6pwer7b8f3/factorio-headless_linux_2.0.77.tar.xz
+https://factorio.com/get-download/2.0.77/headless/linux-arm64 -> 404 
+https://factorio.com/get-download/stable/headless/linux64 -> 302 https://dl.factorio.com/releases/2.1.25_01m7hwvwqcejtsshk5ej77yzag/factorio-headless_linux_2.1.25.tar.xz
+https://factorio.com/get-download/latest/headless/linux64 -> 302 https://dl.factorio.com/releases/2.1.26_01m8rw7bhte7xbjh8ptxr16v6z/factorio-headless_linux_2.1.26.tar.xz
+https://factorio.com/get-download/2.1.25/headless/linuxarm64 -> 404 
+https://factorio.com/api/releases -> 404 

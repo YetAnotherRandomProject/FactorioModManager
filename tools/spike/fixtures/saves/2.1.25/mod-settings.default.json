@@ -1,0 +1,27 @@
+{
+  "flag": 0,
+  "tree": {
+    "runtime-global": {
+      "fmm-spike-rt": {
+        "value": {
+          "int": 5
+        }
+      }
+    },
+    "runtime-per-user": {},
+    "startup": {
+      "fmm-spike-flag": {
+        "value": false
+      },
+      "fmm-spike-mode": {
+        "value": "normal"
+      },
+      "fmm-spike-mult": {
+        "value": {
+          "int": 1
+        }
+      }
+    }
+  },
+  "version": "2.1.25.10"
+}

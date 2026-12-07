@@ -1,0 +1,9 @@
+sha server-settings.json : demarrage=70e0885d61c42208 modifie=91cd8c18afded589 apres /config set=91cd8c18afded589 apres arret=91cd8c18afded589
+max_players dans le fichier apres arret : 7
+--- --server-id
+fichier non cree (serveur non public)
+3:   0.000 Program arguments: "<install>/bin/x64/factorio" "--config" "<wd>/settings/config/config.ini" "--server-settings" "<wd>/settings/server-settings.json" "--port" "34197" "--console-log" "<wd>/settings/console.log" "--rcon-port" "27106" "--rcon-password" <private> "--start-server" "<wd>/settings/saves/main.zip" "--server-id" "<wd>/settings/server-id.json" 
+code de sortie : 0
+--- --server-id avec fichier preexistant : ok
+3:   0.000 Program arguments: "<install>/bin/x64/factorio" "--config" "<wd>/settings-id/config/config.ini" "--server-settings" "<wd>/settings-id/server-settings.json" "--port" "34197" "--console-log" "<wd>/settings-id/console.log" "--rcon-port" "27106" "--rcon-password" <private> "--start-server" "<wd>/settings-id/saves/main.zip" "--server-id" "<wd>/settings-id/server-id.json" 
+code de sortie : 0 ; server-id.json apres : {"server_id": "spike-fixed-id"}

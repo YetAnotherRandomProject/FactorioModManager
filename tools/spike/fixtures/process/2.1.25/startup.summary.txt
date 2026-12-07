@@ -1,0 +1,33 @@
+version: 2.1.25
+demarrage -> 'Hosting game at' : 0.74 s
+SIGINT -> sortie : 0.33 s, code de sortie 0
+--server-id <wd>/startup/server-id.json : absent apres arret
+--- sockets (ss -lntup)
+Netid State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess                            
+udp   UNCONN 0      0            0.0.0.0:34197      0.0.0.0:*    users:(("factorio",pid=<factorio>,fd=7))
+udp   UNCONN 0      0               [::]:34197         [::]:*    users:(("factorio",pid=<factorio>,fd=8))
+tcp   LISTEN 0      4096         0.0.0.0:27101      0.0.0.0:*    users:(("factorio",pid=<factorio>,fd=10))
+--- saves avant SIGINT
+main.zip size=831840 mtime=2026-12-07 02:56:52.516 zip=ok
+spike-named.zip size=832597 mtime=2026-12-07 02:56:52.828 zip=ok
+--- saves apres SIGINT
+main.zip size=832366 mtime=2026-12-07 02:56:57.064 zip=ok
+spike-named.zip size=832597 mtime=2026-12-07 02:56:52.828 zip=ok
+--- fichiers du dossier d'ecriture
+.
+./config
+./config/config.ini
+./console.log
+./factorio-current.log
+./mods
+./mods/mod-list.json
+./player-data.json
+./saves
+./saves-after-sigint.txt
+./saves-before-sigint.txt
+./saves/main.zip
+./saves/spike-named.zip
+./server-settings.json
+./sockets.txt
+./stdout.log
+./summary.txt

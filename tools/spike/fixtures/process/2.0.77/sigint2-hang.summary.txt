@@ -1,0 +1,44 @@
+# Observation isolee (process.sh 2.0.77, scenario sigint2, 2026-12-07, 3 conteneurs du spike en parallele) :
+# apres le 1er SIGINT, le jeu n'a plus rien journalise ; le 2e SIGINT (+0.172 s) n'a pas ete journalise ;
+# processus toujours vivant 300 s plus tard -> SIGKILL (137). Non reproduit ensuite (voir sigint2-repro.txt).
+generation : 7749 chunks en 4.56 s
+/server-save : 0.59 s (attente de 'Saving finished') ; taille 8480272 octets
+--- journal de /server-save
+   5.807 Info RemoteCommandProcessor.cpp:245: New RCON connection from IP ADDR:({127.0.0.1:54970})
+   5.836 Info AppManager.cpp:416: Saving game as <wd>/sigint2/saves/main.zip
+   6.353 Info AppManagerStates.cpp:2111: Saving finished
+duree de sauvegarde d'apres le journal : 0.517 s ; 2e SIGINT a +0.172 s
+SIGINT, puis 2e SIGINT 0.172 s plus tard (jeu encore vivant : oui) -> sortie en 300.22 s ; code de sortie 137
+--- saves apres
+main.zip size=8480272 mtime=2026-12-07 02:33:19.788 zip=ok
+--- fichiers vus pendant l'arret (nom distincts)
+main.zip
+--- journal apres le 1er signal
+   6.565 Received SIGINT, shutting down
+
+=== reference : SIGINT unique sur la meme carte -> sortie en 0.49 s ; code 0
+main.zip size=8501306 mtime=2026-12-07 02:38:23.328 zip=ok
+   2.951 Received SIGINT, shutting down
+   2.951 Quitting: signal.
+   2.951 Info MainLoop.cpp:437: Saving map as <wd>/sigint-big/saves/main.zip
+   2.965 Info MainLoop.cpp:448: Saving progress: 0.012737%
+   3.190 Info MainLoop.cpp:448: Saving progress: 100.000000%
+   3.203 Info ServerMultiplayerManager.cpp:119: Disconnecting multiplayer connection.
+   3.203 Info ServerMultiplayerManager.cpp:808: updateTick(176) changing state from(InGame) to(DisconnectingScheduled)
+   3.236 Info ServerMultiplayerManager.cpp:808: updateTick(176) changing state from(DisconnectingScheduled) to(Disconnecting)
+   3.270 Info ServerMultiplayerManager.cpp:808: updateTick(176) changing state from(Disconnecting) to(Disconnected)
+   3.270 Info ServerMultiplayerManager.cpp:146: Quitting multiplayer connection.
+   3.270 Info ServerMultiplayerManager.cpp:808: updateTick(176) changing state from(Disconnected) to(Closed)
+   3.270 Info ServerMultiplayerManager.cpp:166: Deleting active scenario (global = true).
+   3.389 Info UDPSocket.cpp:238: Closing socket
+   3.389 Info UDPSocket.cpp:268: Socket closed
+   3.429 Goodbye
+--- fin de stdout.log du jeu (chemins /tmp/fmm-process-2.0.77 -> <wd>)
+   0.870 Info RemoteCommandProcessor.cpp:245: New RCON connection from IP ADDR:({127.0.0.1:54940})
+2026-12-07 02:33:14 [WARNING] Player <server> tried using the command "rcon.print("amorce")".
+2026-12-07 02:33:14 [WARNING] Using Lua console commands will disable achievements. Please repeat the command to proceed.
+   1.214 Info RemoteCommandProcessor.cpp:245: New RCON connection from IP ADDR:({127.0.0.1:54942})
+   5.807 Info RemoteCommandProcessor.cpp:245: New RCON connection from IP ADDR:({127.0.0.1:54970})
+   5.836 Info AppManager.cpp:416: Saving game as <wd>/sigint2/saves/main.zip
+   6.353 Info AppManagerStates.cpp:2111: Saving finished
+   6.565 Received SIGINT, shutting down

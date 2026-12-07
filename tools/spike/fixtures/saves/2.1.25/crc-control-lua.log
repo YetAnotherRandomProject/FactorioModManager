@@ -1,0 +1,39 @@
+   0.001 2026-12-07 03:08:52; Factorio 2.1.25 (build 88022, linux64, headless, space-age)
+   0.002 Operating system: Linux
+   0.002 Program arguments: "<spike>/.cache/factorio-2.1.25/bin/x64/factorio" "--config" "<spike>/.work/saves-2.1.25/crc-control-lua/config/config.ini" "--mod-directory" "<spike>/.work/saves-2.1.25/crc-control-lua/mods" "--map-gen-settings" "<spike>/.work/saves-2.1.25/map-gen-settings.json" "--create" "<spike>/.work/saves-2.1.25/crc-control-lua/saves/s.zip" 
+   0.002 Config path: <spike>/.work/saves-2.1.25/crc-control-lua/config/config.ini
+   0.003 Read data path: <spike>/.cache/factorio-2.1.25/data
+   0.003 Write data path: <spike>/.work/saves-2.1.25/crc-control-lua [2495327/3814470MB]
+   0.003 Binaries path: <spike>/.cache/factorio-2.1.25/bin
+   0.008 System info: [CPU: AMD Ryzen 9 9950X3D 16-Core Processor, 32 cores, RAM: 24028 MB]
+   0.008 Environment: DISPLAY=<unset> WAYLAND_DISPLAY=<unset> DESKTOP_SESSION=<unset> XDG_SESSION_DESKTOP=<unset> XDG_CURRENT_DESKTOP=<unset> SDL_VIDEO_DRIVER=<unset> SDL_ENABLE_STEAM_SCREEN_KEYBOARD=<unset> SteamDeck=<unset> __GL_FSAA_MODE=<unset> __GL_LOG_MAX_ANISO=<unset> __GL_SYNC_TO_VBLANK=<unset> __GL_SORT_FBCONFIGS=<unset> __GL_YIELD=<unset>
+   0.034 Running in headless mode
+   0.034 Audio is disabled
+   0.035 Info ModManager.cpp:455: FeatureFlag: 
+   0.037 Loading mod settings fmm-spike-settings 1.0.0 (settings.lua)
+   0.041 Loading mod core 0.0.0 (data.lua)
+   0.050 Loading mod base 2.1.25 (data.lua)
+   0.144 Loading mod fmm-spike-plain 1.0.0 (data.lua)
+   0.150 Loading mod fmm-spike-settings 1.0.0 (data.lua)
+   0.155 Loading mod fmm-spike-dep 1.0.0 (data.lua)
+   0.159 Loading mod base 2.1.25 (data-updates.lua)
+   0.189 Checksum for core: 3872468720
+   0.189 Checksum of base: 139038227
+   0.189 Checksum of fmm-spike-plain: 3176921779
+   0.190 Checksum of fmm-spike-settings: 610067999
+   0.190 Checksum of fmm-spike-dep: 4029908934
+   0.293 Prototype list checksum: 766813559
+   0.321 Info PlayerData.cpp:582: Local player-data.json unavailable
+   0.322 Info GlobalContext.cpp:1347: Resetting config.
+   0.323 Factorio initialised
+   0.325 Info Create.cpp:32: Creating new map <spike>/.work/saves-2.1.25/crc-control-lua/saves/s.zip
+   0.334 Blueprint storage "blueprint-storage-2.dat" was not found, trying to load previous version storage "blueprint-storage.dat"
+   1.436 Loading level.dat: 216864 bytes.
+   1.437 Info Scenario.cpp:153: Map version 2.1.25-10
+   1.448 Blueprint storage "blueprint-storage-2.dat" was not found, trying to load previous version storage "blueprint-storage.dat"
+   1.482 Checksum for script __level__/control.lua: 3368906707
+   1.483 Checksum for script __fmm-spike-plain__/control.lua: 1153103678
+   1.483 Checksum for script __fmm-spike-settings__/control.lua: 630716503
+   1.484 Checksum for script __fmm-spike-dep__/control.lua: 803505279
+Done.
+   2.728 Goodbye

@@ -1,0 +1,67 @@
+>>> /version
+2.0.77
+>>> /time
+2 seconds
+>>> /players online
+Online players (0):
+>>> /players
+Players (0):
+>>> /p o
+Online players (0):
+>>> /admins
+>>> /whitelist get
+The whitelist is empty.
+>>> /bans
+The banlist is empty.
+>>> /server-save
+Saving the map
+>>> /time
+9 seconds
+>>> /save
+Saving map to <wd>/startup/saves/main.zip
+>>> /save spike-named
+Saving map to <wd>/startup/saves/spike-named
+>>> /help
+- Server console commands.
+/quit - Terminates the server cleanly.
+/save <name> - Saves the current game with the specified name.
+
+>>> /help time
+- Server console commands.
+/quit - Terminates the server cleanly.
+/save <name> - Saves the current game with the specified name.
+
+/time - Prints info about how old the map is.
+>>> /help players
+- Server console commands.
+/quit - Terminates the server cleanly.
+/save <name> - Saves the current game with the specified name.
+
+/p /players - Prints a list of players in the game. (parameter online/o prints only players that are online. count/c prints only count)
+>>> /help server-save
+- Server console commands.
+/quit - Terminates the server cleanly.
+/save <name> - Saves the current game with the specified name.
+
+/server-save - Saves the game on the server in a multiplayer game.
+>>> /help whitelist
+- Server console commands.
+/quit - Terminates the server cleanly.
+/save <name> - Saves the current game with the specified name.
+
+/whitelist <enable/disable/add/remove/get/clear> <player> - Enables, disables, adds or removes a player from the whitelist, where only whitelisted players can join the game. Enter nothing for 'player' when using 'get' to print a list of all whitelisted players.
+>>> /help config
+- Server console commands.
+/quit - Terminates the server cleanly.
+/save <name> - Saves the current game with the specified name.
+
+/config - Opens the server configuration GUI. Available configs are: afk-auto-kick, allow-commands, allow-debug-settings, auto-pause-when-players-connect, autosave-interval, autosave-only-on-server, description, ignore-player-limit-for-returning-players, max-players, max-upload-slots, max-upload-speed, name, only-admins-can-pause, password, require-user-verification, tags, visibility-lan, visibility-public and visibility-steam.
+>>> /config
+- Opens the server configuration GUI.
+>>> bonjour depuis rcon
+>>> /commande-inexistante
+Unknown command "commande-inexistante". Type /h or /help for more help about commands.
+>>> (auth mauvais mot de passe)
+rcon: authentification refusee
+{"auth_ok": false, "auth_packets": [{"id": -1, "type": 2, "size": 10, "body": ""}]}
+rc=3

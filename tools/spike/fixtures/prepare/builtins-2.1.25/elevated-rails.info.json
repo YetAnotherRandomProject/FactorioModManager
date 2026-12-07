@@ -1,0 +1,12 @@
+{
+  "name": "elevated-rails",
+  "version": "2.1.25",
+  "title": "Elevated Rails",
+  "author": "Wube Software",
+  "contact": "dev@factorio.com",
+  "homepage": "https://www.factorio.com",
+  "dependencies": ["base >= 2.1.0"],
+  "expansion_required": true,
+  "rail_bridges_required": true,
+  "factorio_version": "2.1"
+}

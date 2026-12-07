@@ -1,0 +1,3 @@
+# CRC (« Checksum of ») des mods du spike, create-default-nosa, par version
+2.0.77: {"base":1879415942,"fmm-spike-plain":3176921779,"fmm-spike-settings":610067999,"fmm-spike-dep":4029908934}
+2.1.25: {"base":139038227,"fmm-spike-plain":3176921779,"fmm-spike-settings":610067999,"fmm-spike-dep":4029908934}

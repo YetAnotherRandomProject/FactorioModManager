@@ -1,0 +1,83 @@
+   0.002 2026-12-07 03:09:57; Factorio 2.1.25 (build 88022, linux64, headless, space-age)
+   0.002 Operating system: Linux
+   0.003 Program arguments: "<spike>/.cache/factorio-2.1.25/bin/x64/factorio" "--config" "<spike>/.work/saves-2.1.25/server-dlc/config/config.ini" "--mod-directory" "<spike>/.work/saves-2.1.25/server-dlc/mods" "--start-server" "<spike>/.work/saves-2.1.25/server-dlc/saves/s.zip" "--server-settings" "<spike>/.work/saves-2.1.25/server-dlc/server-settings.json" 
+   0.003 Config path: <spike>/.work/saves-2.1.25/server-dlc/config/config.ini
+   0.004 Read data path: <spike>/.cache/factorio-2.1.25/data
+   0.004 Write data path: <spike>/.work/saves-2.1.25/server-dlc [2495233/3814470MB]
+   0.005 Binaries path: <spike>/.cache/factorio-2.1.25/bin
+   0.012 System info: [CPU: AMD Ryzen 9 9950X3D 16-Core Processor, 32 cores, RAM: 24028 MB]
+   0.012 Environment: DISPLAY=<unset> WAYLAND_DISPLAY=<unset> DESKTOP_SESSION=<unset> XDG_SESSION_DESKTOP=<unset> XDG_CURRENT_DESKTOP=<unset> SDL_VIDEO_DRIVER=<unset> SDL_ENABLE_STEAM_SCREEN_KEYBOARD=<unset> SteamDeck=<unset> __GL_FSAA_MODE=<unset> __GL_LOG_MAX_ANISO=<unset> __GL_SYNC_TO_VBLANK=<unset> __GL_SORT_FBCONFIGS=<unset> __GL_YIELD=<unset>
+   0.044 Running in headless mode
+   0.044 Audio is disabled
+   0.045 Info ModManager.cpp:455: FeatureFlag: expansion, expansion-shaders, freezing, quality, rail-bridges, segmented-units, space-travel, spoiling
+   0.047 Loading mod settings fmm-spike-settings 1.0.0 (settings.lua)
+   0.055 Loading mod core 0.0.0 (data.lua)
+   0.066 Loading mod base 2.1.25 (data.lua)
+   0.158 Loading mod elevated-rails 2.1.25 (data.lua)
+   0.168 Loading mod fmm-spike-plain 1.0.0 (data.lua)
+   0.173 Loading mod fmm-spike-settings 1.0.0 (data.lua)
+   0.178 Loading mod recycler 2.1.25 (data.lua)
+   0.184 Loading mod quality 2.1.25 (data.lua)
+   0.190 Loading mod space-age 2.1.25 (data.lua)
+   0.291 Loading mod fmm-spike-dep 1.0.0 (data.lua)
+   0.298 Loading mod base 2.1.25 (data-updates.lua)
+   0.307 Loading mod recycler 2.1.25 (data-updates.lua)
+   0.317 Loading mod quality 2.1.25 (data-updates.lua)
+   0.324 Loading mod space-age 2.1.25 (data-updates.lua)
+   0.390 Checksum for core: 3872468720
+   0.390 Checksum of base: 139038227
+   0.390 Checksum of elevated-rails: 1429039930
+   0.390 Checksum of fmm-spike-plain: 3176921779
+   0.391 Checksum of fmm-spike-settings: 610067999
+   0.391 Checksum of recycler: 3293728126
+   0.391 Checksum of quality: 4220722184
+   0.391 Checksum of space-age: 3286692524
+   0.392 Checksum of fmm-spike-dep: 4029908934
+   0.644 Prototype list checksum: 2662849882
+   0.701 Info PlayerData.cpp:582: Local player-data.json unavailable
+   0.702 Info GlobalContext.cpp:1347: Resetting config.
+   0.703 Factorio initialised
+   0.707 Info ServerSynchronizer.cpp:22: nextHeartbeatSequenceNumber(0) initialized Synchronizer nextTickClosureTick(0).
+   0.707 Info ServerMultiplayerManager.cpp:809: updateTick(18446744073709551615) changing state from(Ready) to(PreparedToHostGame)
+   0.707 Info ServerMultiplayerManager.cpp:809: updateTick(18446744073709551615) changing state from(PreparedToHostGame) to(CreatingGame)
+   0.709 Loading map <spike>/.work/saves-2.1.25/server-dlc/saves/s.zip: 122704 bytes.
+   1.298 Loading level.dat: 218423 bytes.
+   1.299 Info Scenario.cpp:153: Map version 2.1.25-10
+   1.304 Info PrototypeMigrationList.cpp:197: Activating migration space-age/aquilo-tilesets.json
+   1.304 Info PrototypeMigrationList.cpp:197: Activating migration space-age/biolab.json
+   1.304 Info PrototypeMigrationList.cpp:197: Activating migration space-age/cargo-bay-that-allows-inserters-to-remove-items.json
+   1.305 Info PrototypeMigrationList.cpp:197: Activating migration space-age/internal.json
+   1.305 Info PrototypeMigrationList.cpp:197: Activating migration space-age/jelly-yum-rename.json
+   1.305 Info PrototypeMigrationList.cpp:197: Activating migration space-age/ore-melting.json
+   1.305 Info PrototypeMigrationList.cpp:197: Activating migration space-age/shattered-planet.json
+   1.306 Info PrototypeMigrationList.cpp:197: Activating migration space-age/tree-seed.json
+   1.306 Info PrototypeMigrationList.cpp:197: Activating migration space-age/tungsten-belt-rename.json
+   1.315 Blueprint storage "blueprint-storage-2.dat" was not found, trying to load previous version storage "blueprint-storage.dat"
+   1.316 Loading script.dat: 1355 bytes.
+   1.350 Checksum for script __level__/control.lua: 2385776952
+   1.351 Checksum for script __fmm-spike-plain__/control.lua: 3410873108
+   1.352 Checksum for script __fmm-spike-settings__/control.lua: 630716503
+   1.353 Checksum for script __fmm-spike-dep__/control.lua: 803505279
+   1.354 Applying migration: Space Age: 2-1-map-gen.lua
+   1.356 Applying migration: Space Age: 2-1-technologies.lua
+   1.360 Info UDPSocket.cpp:38: Opening socket at (IP ADDR:({0.0.0.0:34197}))
+   1.361 Info UDPSocket.cpp:102: Socket bound to (IP ADDR:({0.0.0.0:34197}))
+   1.361 Info UDPSocket.cpp:102: Socket bound to (IP ADDR:({[::]:34197}))
+   1.361 Hosting game at IP ADDR:({0.0.0.0:34197})
+   1.362 Info ServerMultiplayerManager.cpp:809: updateTick(0) changing state from(CreatingGame) to(InGame)
+   1.362 Error InterruptibleStdioStream.cpp:72: Got EOF on stdin; closing
+   2.395 Received SIGINT, shutting down
+   2.395 Quitting: signal.
+   2.395 Info MainLoop.cpp:447: Saving map as <spike>/.work/saves-2.1.25/server-dlc/saves/s.zip
+   3.203 Info MainLoop.cpp:458: Saving progress: 0.510204%
+   3.205 Info MainLoop.cpp:458: Saving progress: 100.000000%
+   3.219 Info ServerMultiplayerManager.cpp:120: Disconnecting multiplayer connection.
+   3.219 Info ServerMultiplayerManager.cpp:809: updateTick(0) changing state from(InGame) to(DisconnectingScheduled)
+   3.253 Info ServerMultiplayerManager.cpp:809: updateTick(0) changing state from(DisconnectingScheduled) to(Disconnecting)
+   3.286 Info ServerMultiplayerManager.cpp:809: updateTick(0) changing state from(Disconnecting) to(Disconnected)
+   3.287 Info ServerMultiplayerManager.cpp:147: Quitting multiplayer connection.
+   3.287 Info ServerMultiplayerManager.cpp:809: updateTick(0) changing state from(Disconnected) to(Closed)
+   3.287 Info ServerMultiplayerManager.cpp:167: Deleting active scenario (global = true).
+   3.765 Info UDPSocket.cpp:261: Closing socket
+   3.765 Info UDPSocket.cpp:291: Socket closed
+   3.827 Goodbye

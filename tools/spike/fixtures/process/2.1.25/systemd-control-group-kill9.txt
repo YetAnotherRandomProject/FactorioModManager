@@ -1,0 +1,28 @@
+=== KillMode=control-group, arret par kill9 (systemd 252, Factorio 2.1.25)
+fin de l'unite et du jeu : 0.80 s apres l'action ; etat final : failed ; Result=signal ; ExecMainStatus=9
+--- saves (main.zip copie de la carte de test : 15254289 octets)
+main.zip size=15345826 mtime=02:33:44.097 zip=ok
+--- journal du jeu apres l'action
+   3.122 Error InterruptibleStdioStream.cpp:72: Got EOF on stdin; closing
+   3.122 Received SIGINT, shutting down
+   3.122 Quitting: signal.
+   3.122 Info MainLoop.cpp:447: Saving map as <wd>/systemd-control-group-kill9/saves/main.zip
+   3.143 Info MainLoop.cpp:458: Saving progress: 0.005368%
+   3.588 Info MainLoop.cpp:458: Saving progress: 100.000000%
+   3.601 Info ServerMultiplayerManager.cpp:120: Disconnecting multiplayer connection.
+   3.601 Info ServerMultiplayerManager.cpp:809: updateTick(152) changing state from(InGame) to(DisconnectingScheduled)
+   3.634 Info ServerMultiplayerManager.cpp:809: updateTick(152) changing state from(DisconnectingScheduled) to(Disconnecting)
+   3.668 Info ServerMultiplayerManager.cpp:809: updateTick(152) changing state from(Disconnecting) to(Disconnected)
+   3.668 Info ServerMultiplayerManager.cpp:147: Quitting multiplayer connection.
+   3.668 Info ServerMultiplayerManager.cpp:809: updateTick(152) changing state from(Disconnected) to(Closed)
+   3.668 Info ServerMultiplayerManager.cpp:167: Deleting active scenario (global = true).
+   3.793 Info UDPSocket.cpp:261: Closing socket
+   3.793 Info UDPSocket.cpp:291: Socket closed
+   3.889 Goodbye
+--- journal du faux manager
+[fakemgr 1796610820.499 pid=37336] jeu lance pid=37341
+--- journalctl -u fmm-spike
+02:33:40.476672 dc782f48a861 systemd[1]: Started fmm-spike.service - fmm spike (control-group).
+02:33:43.628034 dc782f48a861 systemd[1]: fmm-spike.service: Main process exited, code=killed, status=9/KILL
+02:33:44.405807 dc782f48a861 systemd[1]: fmm-spike.service: Failed with result 'signal'.
+02:33:44.406109 dc782f48a861 systemd[1]: fmm-spike.service: Consumed 4.840s CPU time.

@@ -1,0 +1,14 @@
+{
+    "experimental": {
+        "alpha": "2.1.26",
+        "demo": "2.1.23",
+        "expansion": "2.1.26",
+        "headless": "2.1.26"
+    },
+    "stable": {
+        "alpha": "2.1.25",
+        "demo": "2.1.23",
+        "expansion": "2.1.25",
+        "headless": "2.1.25"
+    }
+}

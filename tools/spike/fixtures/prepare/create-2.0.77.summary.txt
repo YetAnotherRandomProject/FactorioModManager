@@ -1,0 +1,19 @@
+commande: <exe> --config <wd>/config/config.ini --create <wd>/saves/vanilla.zip
+code_retour: 0
+duree_s: 3.43
+save: 831044 octets
+contenu write-data apres --create : ./config ./config/config.ini ./create.stdout ./factorio-current.log ./mods ./mods/mod-list.json ./player-data.json ./saves ./saves/vanilla.zip ./temp 
+installation_modifiee: non
+mods_charges:
+  Loading mod core 0.0.0 (data.lua)
+  Loading mod base 2.0.77 (data.lua)
+  Loading mod elevated-rails 2.0.77 (data.lua)
+  Loading mod quality 2.0.77 (data.lua)
+  Loading mod space-age 2.0.77 (data.lua)
+  Loading mod base 2.0.77 (data-updates.lua)
+  Loading mod quality 2.0.77 (data-updates.lua)
+  Loading mod space-age 2.0.77 (data-updates.lua)
+  Checksum of base: 1879415942
+  Checksum of elevated-rails: 70351106
+  Checksum of quality: 1142589254
+  Checksum of space-age: 1510664043

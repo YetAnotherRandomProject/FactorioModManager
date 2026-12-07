@@ -1,0 +1,9 @@
+systeme: Debian GNU/Linux 12 (bookworm)
+uname -m: aarch64
+exe: bin/arm64/factorio
+glibc_requise: GLIBC_2.38
+glibc_conteneur: ldd (Debian GLIBC 2.36-9+deb12u14) 2.36
+--version:
+  /repo/tools/spike/.cache/factorio-2.1.25-arm64/bin/arm64/factorio: /lib/aarch64-linux-gnu/libc.so.6: version `GLIBC_2.38' not found (required by /repo/tools/spike/.cache/factorio-2.1.25-arm64/bin/arm64/factorio)
+  /repo/tools/spike/.cache/factorio-2.1.25-arm64/bin/arm64/factorio: /lib/aarch64-linux-gnu/libm.so.6: version `GLIBC_2.38' not found (required by /repo/tools/spike/.cache/factorio-2.1.25-arm64/bin/arm64/factorio)
+  rc=1

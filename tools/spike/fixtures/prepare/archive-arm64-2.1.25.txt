@@ -1,0 +1,33 @@
+# factorio-headless_linux-arm64_2.1.25.tar.xz  (56155516 octets)
+# entrees: 5525
+# racines: factorio 
+# arborescence (chemins tronques a 3 composants ; l'archive n'a pas d'entrees de dossier) :
+factorio/bin/arm64
+factorio/config-path.cfg
+factorio/data
+factorio/data/base
+factorio/data/cacert.pem
+factorio/data/changelog-switch.txt
+factorio/data/changelog.txt
+factorio/data/core
+factorio/data/credits.txt
+factorio/data/elevated-rails
+factorio/data/eula.txt
+factorio/data/licenses.txt
+factorio/data/map-gen-settings.example.json
+factorio/data/map-settings.example.json
+factorio/data/quality
+factorio/data/recycler
+factorio/data/server-settings.example.json
+factorio/data/server-whitelist.example.json
+factorio/data/space-age
+# hors data/ :
+factorio/bin/arm64/factorio
+factorio/config-path.cfg
+# fichiers par dossier data/<x>/ :
+   2914 base
+    545 core
+    167 elevated-rails
+     97 quality
+    116 recycler
+   1673 space-age

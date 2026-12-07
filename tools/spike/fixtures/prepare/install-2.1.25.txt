@@ -1,0 +1,35 @@
+install: .cache/factorio-2.1.25
+exe: bin/x64/factorio
+exe_size: 261763660
+config-path.cfg:
+  config-path=__PATH__executable__/../../config
+  
+  #This value specifies the way the application generates default values for path.read-data and path.write-data
+  #When set to true, it will use system directories (Users/Name/AppData/Roaming/Factorio on windows), this is set to true
+  #for the installer versions of Factorio, as people will usually install it in program files, and the application can't write
+  #to program files by default (without UAC turned off), similar with osx/linux packages.
+  #When set to false (default value for zip package), it will use application root directory, this is usable to create self-sustainable
+  #Factorio directory that can be copied anywhere needed (on usb etc), also for people, who don't like to manipulate saves
+  #in the windows users directory structure (as me, kovarex).
+  #Note, that once the values in config are generated, this value has no effects (unless you delete config, or the path.read-data/path.write-data values)
+  use-system-read-write-data-directories=false
+racine: .fmm-spike-extracted bin config-path.cfg data 
+data/: base cacert.pem changelog-switch.txt changelog.txt core credits.txt elevated-rails eula.txt licenses.txt map-gen-settings.example.json map-settings.example.json quality recycler server-settings.example.json server-whitelist.example.json space-age 
+glibc_requise: GLIBC_2.30
+glibc_conteneur: ldd (Debian GLIBC 2.36-9+deb12u14) 2.36
+ldd:
+  	linux-vdso.so.1
+  	libdl.so.2 => /lib/x86_64-linux-gnu/libdl.so.2
+  	librt.so.1 => /lib/x86_64-linux-gnu/librt.so.1
+  	libresolv.so.2 => /lib/x86_64-linux-gnu/libresolv.so.2
+  	libm.so.6 => /lib/x86_64-linux-gnu/libm.so.6
+  	libpthread.so.0 => /lib/x86_64-linux-gnu/libpthread.so.0
+  	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6
+  	/lib64/ld-linux-x86-64.so.2
+mods_integres (data/*/info.json) :
+  base             2.1.25   deps=[]
+  core             None     deps=[]
+  elevated-rails   2.1.25   deps=['base >= 2.1.0']
+  quality          2.1.25   deps=['base >= 2.1.0', 'recycler >= 2.1.0']
+  recycler         2.1.25   deps=['base >= 2.1.0']
+  space-age        2.1.25   deps=['base >= 2.1.0', 'elevated-rails >= 2.1.0', '+ quality >= 2.1.0', 'recycler >= 2.1.0']

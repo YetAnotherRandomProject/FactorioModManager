@@ -1,0 +1,19 @@
+systeme: Debian GNU/Linux 13 (trixie)
+uname -m: aarch64
+exe: bin/arm64/factorio
+glibc_requise: GLIBC_2.38
+glibc_conteneur: ldd (Debian GLIBC 2.41-12+deb13u5) 2.41
+--version:
+  Version: 2.1.25 (build 88022, linux-arm64, headless)
+  Version: 64
+  Map input version: 1.0.0-0
+  Map output version: 2.1.25-10
+  rc=0
+--create: rc=0 duree_s=11.9 save_octets=706832
+     0.003 2026-12-06 23:27:46; Factorio 2.1.25 (build 88022, linux-arm64, headless, space-age)
+     3.798 Checksum of base: 139038227
+     3.798 Checksum of elevated-rails: 1429039930
+     3.798 Checksum of recycler: 3293728126
+     3.798 Checksum of quality: 4220722184
+     3.798 Checksum of space-age: 3286692524
+    11.419 Goodbye

@@ -1,0 +1,44 @@
+   0.001 2026-12-07 03:07:53; Factorio 2.0.77 (build 84539, linux64, headless, space-age)
+   0.002 Operating system: Linux
+   0.002 Program arguments: "<spike>/.cache/factorio-2.0.77/bin/x64/factorio" "--config" "<spike>/.work/saves-2.0.77/sync-missing/config/config.ini" "--mod-directory" "<spike>/.work/saves-2.0.77/sync-missing/mods" "--sync-mods" "<spike>/.work/saves-2.0.77/create-custom-sa/saves/s.zip" 
+   0.002 Config path: <spike>/.work/saves-2.0.77/sync-missing/config/config.ini
+   0.003 Read data path: <spike>/.cache/factorio-2.0.77/data
+   0.003 Write data path: <spike>/.work/saves-2.0.77/sync-missing [2495359/3814470MB]
+   0.003 Binaries path: <spike>/.cache/factorio-2.0.77/bin
+   0.009 System info: [CPU: AMD Ryzen 9 9950X3D 16-Core Processor, 32 cores, RAM: 24028 MB]
+   0.009 Environment: DISPLAY=<unset> WAYLAND_DISPLAY=<unset> DESKTOP_SESSION=<unset> XDG_SESSION_DESKTOP=<unset> XDG_CURRENT_DESKTOP=<unset> SDL_VIDEODRIVER=<unset> __GL_FSAA_MODE=<unset> __GL_LOG_MAX_ANISO=<unset> __GL_SYNC_TO_VBLANK=<unset> __GL_SORT_FBCONFIGS=<unset> __GL_YIELD=<unset>
+   0.030 Running in headless mode
+   0.031 Audio is disabled
+   0.031 Info ModManager.cpp:449: FeatureFlag expansion-shaders = true
+   0.032 Info ModManager.cpp:449: FeatureFlag freezing = true
+   0.032 Info ModManager.cpp:449: FeatureFlag quality = true
+   0.032 Info ModManager.cpp:449: FeatureFlag rail-bridges = true
+   0.033 Info ModManager.cpp:449: FeatureFlag segmented-units = true
+   0.033 Info ModManager.cpp:449: FeatureFlag space-travel = true
+   0.033 Info ModManager.cpp:449: FeatureFlag spoiling = true
+   0.034 Loading mod settings fmm-spike-settings 1.0.0 (settings.lua)
+   0.039 Loading mod core 0.0.0 (data.lua)
+   0.047 Loading mod base 2.0.77 (data.lua)
+   0.115 Loading mod elevated-rails 2.0.77 (data.lua)
+   0.128 Loading mod fmm-spike-settings 1.0.0 (data.lua)
+   0.133 Loading mod quality 2.0.77 (data.lua)
+   0.140 Loading mod space-age 2.0.77 (data.lua)
+   0.235 Loading mod fmm-spike-dep 1.0.0 (data.lua)
+   0.249 Loading mod base 2.0.77 (data-updates.lua)
+   0.256 Loading mod quality 2.0.77 (data-updates.lua)
+   0.267 Loading mod space-age 2.0.77 (data-updates.lua)
+   0.317 Checksum for core: 4187927925
+   0.318 Checksum of base: 1879415942
+   0.318 Checksum of elevated-rails: 70351106
+   0.318 Checksum of fmm-spike-settings: 610067999
+   0.319 Checksum of quality: 1142589254
+   0.319 Checksum of space-age: 1510664043
+   0.320 Checksum of fmm-spike-dep: 4029908934
+   0.525 Prototype list checksum: 3174634852
+   0.572 Info PlayerData.cpp:66: Local player-data.json unavailable
+   0.573 Info PlayerData.cpp:71: Cloud player-data.json unavailable
+   0.575 Info GlobalContext.cpp:1300: Resetting config.
+   0.576 Factorio initialised
+   0.586 Info HttpSharedState.cpp:57: Downloading https://mods.factorio.com/api/mods?page_size=max&full=true&lang=en
+Mods synced
+   0.842 Goodbye
