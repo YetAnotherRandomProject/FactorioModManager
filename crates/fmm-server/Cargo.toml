@@ -11,4 +11,21 @@ homepage.workspace = true
 name = "fmm-server"
 path = "src/main.rs"
 
-[dependencies]
+# Le serveur ne vise que Linux : sous Windows, seul le stub de main.rs compile.
+[target.'cfg(unix)'.dependencies]
+fmm-core = { path = "../fmm-core" }
+anyhow = "1"
+argon2 = "0.5"
+axum = { version = "0.8", features = ["multipart"] }
+hex = "0.4"
+libc = "0.2"
+rand = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["full"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+tower-http = { version = "0.6", features = ["fs"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }

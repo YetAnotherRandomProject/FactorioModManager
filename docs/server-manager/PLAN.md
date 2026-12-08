@@ -314,7 +314,7 @@ CREATE TABLE metrics_minute (at TEXT PRIMARY KEY, cpu REAL, ram INTEGER, ups REA
 
 ### 2.3 Arborescence des données
 
-Le dossier vaut `/var/lib/fmm-server` sous systemd et `/data` sous Docker. **Tout doit être sur un seul système de fichiers** (liens physiques), à l'exception du dossier de copies, qui peut être monté à part avec `FMM_BACKUP_DIR` [S38].
+Le dossier vaut `/var/lib/fmm-server` sous systemd et `/data` sous Docker. **Tout doit être sur un seul système de fichiers** (liens physiques), à l'exception du dossier des sauvegardes supplémentaires, qui peut être monté à part avec `FMM_BACKUP_DIR` [S38].
 
 ```
 LAYOUT_VERSION
@@ -335,10 +335,10 @@ saves/<save_id>/                (write-data de l'instance de CETTE save)
   config/config.ini             (read-data=<headless>/data, write-data=saves/<save_id>)
   mods/                         (reconstruit via mods.tmp/ + rename : liens vers blobs, mod-list.json, copie de mod-settings.dat)
   saves/main.zip + _autosave*.zip   (nom fixe : renommer la save ne change aucun chemin) [S2]
-  .snap/                        (lien physique instantané pour les copies à chaud) [S17]
+  .snap/                        (lien physique instantané pour les sauvegardes à chaud) [S17]
   server-settings.json (0600) server-adminlist.json server-whitelist.json server-banlist.json (+ .base)
   console.log factorio-current.log server.log script-output/
-backups/<save_id>/<ts>_<reason>.zip      (ou $FMM_BACKUP_DIR/…)
+backups/<save_id>/<ts>_<kind>.zip        (manuelles, planifiées, pre_* ; ou $FMM_BACKUP_DIR/…)
 backups/db/
 check/<job_id>/                 (instances jetables : --create, --dump-data, --sync-mods)
 tmp/
@@ -371,7 +371,7 @@ L'**acteur superviseur** est le seul à toucher l'instance. Il n'y a pas de mute
 - **Réponses HTTP.** L'API répond `202 {job_id}`, ou `409 instance.busy {job_id en cours}`.
 - **Téléchargements.** Mods et headless sont téléchargés **avant** d'entrer dans la file. On ne tient jamais l'instance pendant un téléchargement.
 - **Redémarrage automatique.** `instance.desired_state` porte un compteur `generation`, incrémenté à chaque action admin. Le redémarrage automatique n'a lieu que si `desired_state=running` **et** si la génération n'a pas changé.
-- **Tâches planifiées.** Copies, bascule de headless « quand vide » et vérifications passent leur tour si l'instance est occupée.
+- **Tâches planifiées.** Sauvegardes planifiées, bascule de headless « quand vide » et vérifications passent leur tour si l'instance est occupée.
 - **Progression.** Chaque job publie sa progression sur le bus d'événements (SSE `jobs`).
 
 ### 3.1 Upload d'une save (`saves::upload`)
@@ -421,7 +421,7 @@ L'**acteur superviseur** est le seul à toucher l'instance. Il n'y a pas de mute
     1. **le property tree de l'en-tête de `level.dat0`**, qui contient les réglages startup de la dernière partie (spike). On en tire un `mod-settings.dat` **proposé** à l'admin [F11]. Les réglages runtime-global ne sont pas dans l'en-tête : ils gardent leur valeur par défaut ;
     2. **en vérification croisée**, `--sync-mods <save>` dans `check/<job>/`, avec les mods déjà présents. Il recopie bien les réglages startup. Mais il sort avec le code 0 et « Mods synced » même quand un mod manque (il le désactive) ou n'a pas la bonne version : on ne se fie qu'au `mod-settings.dat` produit. Il interroge `mods.factorio.com` pour un mod absent.
 
-    Dans les deux cas, rien n'est appliqué sans validation : on affiche un diff des réglages et on fait une copie `pre_mods` [S39].
+    Dans les deux cas, rien n'est appliqué sans validation : on affiche un diff des réglages et on fait une sauvegarde `pre_mods` [S39].
 
 ### 3.2 Activation d'une save (une seule active)
 
@@ -435,7 +435,7 @@ L'**acteur superviseur** est le seul à toucher l'instance. Il n'y a pas de mute
 2. `POST /saves/{id}/activate {preview_token, stop_delay_s, message}` renvoie 202 et crée un job :
    1. Le jeton est vérifié et consommé. Si l'état a changé : `409 preview.stale`.
    2. Si une partie tourne : message de chat assaini (§5.10), compte à rebours, arrêt propre (§5.3). On relit ensuite l'en-tête du **fichier réellement chargé** vers `save_header_mods`, et on met à jour `saves.game_version`.
-   3. Si le diff n'est pas vide : copie `pre_mods` de la save cible, avec l'instantané complet (§5.5).
+   3. Si le diff n'est pas vide : sauvegarde `pre_mods` de la save cible, avec l'instantané complet (§5.5).
    4. On prépare `saves/<id>/` :
       - `config.ini` ;
       - `mods/` via `instance::build_mods_dir`, c'est-à-dire `build_profile` refactorisé :
@@ -460,15 +460,15 @@ L'**acteur superviseur** est le seul à toucher l'instance. Il n'y a pas de mute
 
    On ajoute les nouvelles dépendances (closure) et les DLC de la cible. La migration exige une installation de la cible, installée au besoin.
 2. Après confirmation (jeton d'aperçu) :
-   1. copie `pre_migration`, avec l'instantané complet : pack, révision, branche, version d'installation, réglages, DLC, en-tête ;
+   1. sauvegarde `pre_migration`, avec l'instantané complet : pack, révision, branche, version d'installation, réglages, DLC, en-tête ;
    2. nouveau pack figé (le pack partagé d'origine n'est pas modifié) ;
    3. téléchargements, puis mesure des CRC ;
    4. `saves.branch = cible`, statut `migrating` ;
    5. démarrage avec le headless cible. La migration est faite par le jeu. Ensuite `/server-save` par RCON, attente de `Saving finished` (la réponse RCON arrive avant la fin de l'écriture), lecture de l'en-tête, statut `ready`.
 
-   La partie reste démarrée ou est arrêtée, au choix de l'admin. **En cas d'échec**, la copie `pre_migration` se restaure en un clic (§3.8). La restauration crée elle-même une copie `pre_restore` de l'état courant [C-P0-12].
+   La partie reste démarrée ou est arrêtée, au choix de l'admin. **En cas d'échec**, la sauvegarde `pre_migration` se restaure en un clic (§3.8). La restauration crée elle-même une sauvegarde `pre_restore` de l'état courant [C-P0-12].
 
-### 3.4 Mise à jour de mods (alerte et copie de sécurité)
+### 3.4 Mise à jour de mods (alerte et sauvegarde de sécurité)
 
 1. Sources des propositions : `update_proposals` (nuit), ou une sélection manuelle dans le pack.
 2. `POST /packs/{id}/changes/preview {ops:[Set{name,version}|Add|Remove|Toggle|Pin]}` renvoie :
@@ -478,8 +478,8 @@ L'**acteur superviseur** est le seul à toucher l'instance. Il n'y a pas de mute
    - les **saves touchées** (pack partagé), la licence des nouveaux fichiers, et l'avertissement « version jamais appliquée seule » pour les voisines.
 3. Application :
    - transaction `BEGIN IMMEDIATE` : `pack_mods` + `revision+1` + `pack_revisions` + audit ;
-   - copie `pre_mods` de la save active ;
-   - les autres saves touchées reçoivent leur copie à leur activation, puisque leur diff ne sera pas vide ;
+   - sauvegarde `pre_mods` de la save active ;
+   - les autres saves touchées reçoivent leur sauvegarde de sécurité à leur activation, puisque leur diff ne sera pas vide ;
    - la révision appliquée n'est publiée aux joueurs qu'après le redémarrage (§4.4) [S3] ;
    - redémarrage proposé : maintenant, quand le serveur est vide, ou à une heure donnée. Chaque redémarrage différé est un démarrage **voulu**, qui passe par le contrôle avant lancement.
 4. Annulation : `POST /packs/{id}/revisions/{rev}/restore`, qui crée une nouvelle révision.
@@ -536,17 +536,19 @@ L'admin choisit entre deux options :
 5. Headless :
    - chercher la dernière patch de chaque branche installée sur son canal, hors branches épinglées ;
    - la télécharger (`pending_install`, SHA-256 obligatoire ; si `sha256sums` ne la contient pas encore, on réessaie plus tard [S29]) ;
-   - bascule réglable : « au prochain démarrage voulu par un admin » (par défaut), ou « dès que le serveur est vide ». Toujours avec une copie `pre_headless`, et **jamais** lors d'un redémarrage automatique après crash [S12].
-6. Copies planifiées (§5.5), `VACUUM INTO`, purge des métriques, de l'audit (rétention réglable, 365 jours par défaut) et des `preview_nonces`.
+   - bascule réglable : « au prochain démarrage voulu par un admin » (par défaut), ou « dès que le serveur est vide ». La bascule ne modifie aucun fichier de save (pas de sauvegarde `pre_headless`) et n'a **jamais** lieu lors d'un redémarrage automatique après crash [S12].
+6. Sauvegardes planifiées de chaque save (§5.5), `VACUUM INTO`, purge des métriques, de l'audit (rétention réglable, 365 jours par défaut) et des `preview_nonces`.
 
-### 3.8 Restauration d'une copie [C-P0-12, S8]
+### 3.8 Restauration d'une sauvegarde [C-P0-12, S8]
 
-1. `POST /backups/{id}/restore/preview` renvoie le diff entre l'état courant et l'instantané de la copie : fichier, pack et révision, branche et version d'installation, réglages, DLC.
+S'applique à une autosave native ou à une sauvegarde manuelle, planifiée ou de sécurité de la save (§5.5).
+
+1. `POST /backups/{id}/restore/preview` renvoie le diff entre l'état courant et l'instantané de la sauvegarde : fichier, pack et révision, branche et version d'installation, réglages, DLC.
    - L'installation absente sera retéléchargée.
    - Une branche épinglée plus bas que la version de la save est refusée.
 2. `POST /backups/{id}/restore {preview_token}` lance un job, qui exige la partie arrêtée si c'est la save active :
-   1. copie `pre_restore` de l'état courant ;
-   2. remise du fichier en `main.zip`, avec suppression des autosaves plus récentes (déplacées dans la copie `pre_restore`) ;
+   1. sauvegarde `pre_restore` de l'état courant ;
+   2. remise du fichier en `main.zip`, avec suppression des autosaves plus récentes (déplacées dans la sauvegarde `pre_restore`) ;
    3. remise de `saves.pack_id`, `branch`, `settings_sha1`, `save_builtins`. Si le pack est partagé et a changé depuis, la save est **détachée** vers un pack figé recréé à partir de l'instantané ;
    4. statut `ready`. Démarrage si demandé.
 
@@ -558,7 +560,7 @@ Avant d'ouvrir les écouteurs :
 3. Jobs `running` ou `queued` : passés en `interrupted`, avec le code `job.interrupted` et une proposition de relance.
 4. Statuts intermédiaires :
    - `analyzing` → nouvelle analyse proposée ;
-   - `migrating` → `error`, avec un lien vers la copie `pre_migration` ;
+   - `migrating` → `error`, avec un lien vers la sauvegarde `pre_migration` ;
    - installations `downloading` → supprimées.
 5. Nettoyage de `store/incoming/`, `check/`, `tmp/`, `mods.tmp/`, `*.tmp.zip` et `.snap/`.
 6. Si `desired_state=running`, on relance la save active **à l'identique de `save_last_run`**, sur le fichier le plus récent valide (§5.1), après le contrôle avant lancement.
@@ -566,13 +568,13 @@ Avant d'ouvrir les écouteurs :
 ### 3.10 Remplacement et suppression d'une save [C-P1-1, S27]
 
 - **`PUT /saves/{id}/file`** (multipart). La partie doit être arrêtée si la save est active.
-  1. copie `pre_replace` ;
+  1. sauvegarde `pre_replace` ;
   2. nouvelle analyse (§3.1, étapes 2 à 10) ;
   3. diff avec le pack actuel ;
   4. l'admin confirme la mise à jour du pack figé, ou garde le pack.
 - **`DELETE /saves/{id}`** :
   - refusé pour la save active ;
-  - les copies sont conservées après confirmation (`save_id` mis à NULL), ou supprimées sur demande explicite.
+  - tout est supprimé avec la save, après confirmation : dossier, autosaves, sauvegardes manuelles, planifiées et de sécurité (l'interface rappelle leur nombre, leur taille et celles marquées « conservées »).
 
 ---
 
@@ -645,9 +647,11 @@ POST   /saves/{id}/migrate/preview {target_branch}   POST /saves/{id}/migrate {p
 POST   /saves/{id}/detach-pack     PUT /saves/{id}/pack {pack_id}
 GET    /saves/compare?a={id}&b={id}  -> ModsDiff (+SHA1, CRC, DLC)
 POST   /saves/new {name, branch, pack, builtins, map_gen, map_settings, seed?, preset?, exchange?, server_settings?, activate}
-GET    /saves/{id}/backups         POST /saves/{id}/backups
+GET    /saves/{id}/backups         POST /saves/{id}/backups {name?, note?, kept?}   (autosaves natives comprises)
+GET|PUT /saves/{id}/backups/schedule {inherit, enabled, every_h | hours[], keep, only_running}
+POST   /saves/{id}/autosaves/{file}/restore
 POST   /backups/{id}/restore/preview   POST /backups/{id}/restore {preview_token}
-PATCH  /backups/{id} {pinned}      DELETE /backups/{id}
+PATCH  /backups/{id} {kept}        DELETE /backups/{id}
 
 GET|POST /packs                    GET|PATCH|DELETE /packs/{id}   GET /packs/{id}/impact
 POST   /packs/{id}/changes/preview {ops}   POST /packs/{id}/changes {preview_token, comment}
@@ -672,7 +676,7 @@ GET|PUT /settings/server           (server-settings globaux, hors secrets)
 PUT    /settings/credentials/portal {username, token}   (owner ; écriture seule ; GET -> {configured, username})
 PUT    /settings/credentials/game  PUT /settings/game-password                (owner)
 GET|PUT /settings/discord          POST /settings/discord/test                (URL : owner)
-GET|PUT /settings/backups          GET|PUT /settings/schedule   GET|PUT /settings/distribution
+GET|PUT /settings/saving           GET|PUT /settings/schedule   GET|PUT /settings/distribution
 
 GET    /jobs   GET /jobs/{id}   POST /jobs/{id}/cancel
 GET    /events?topics=status,log,console,players,metrics,jobs,notify    (SSE)
@@ -893,38 +897,41 @@ Le jeu ne reçoit jamais un second SIGINT.
   - les lignes JOIN et LEAVE donnent un retour immédiat et alimentent `player_sessions` ;
   - **repli** si le format n'est pas exploitable : JOIN et LEAVE seuls, avec une remise à zéro à chaque démarrage [C-P1-9].
 
-### 5.5 Copies automatiques et rotation (`backups.rs`)
+### 5.5 Sauvegardes : autosaves natives et sauvegardes par save (`backups.rs`)
 
-- **Copie à chaud** [S17] :
+Il n'y a **pas de copies de sauvegarde globales** ni d'écran dédié. On s'appuie sur les **autosaves natives** de Factorio (`_autosave1..N.zip`, rangées avec la save, intervalle et nombre d'emplacements tirés de `server-settings`, surchargeables par save). Le manager y ajoute, **rattachées à la save** et listées dans son onglet « Sauvegardes » : les sauvegardes manuelles, les sauvegardes planifiées et les sauvegardes de sécurité `pre_*`.
+
+- **Sauvegarde à chaud** [S17] :
   1. `/server-save` par RCON (n'affecte pas les succès) ;
   2. attente de `Saving finished`, avec un timeout de 5 min ;
   3. **lien physique immédiat** du fichier vers `saves/<id>/.snap/`, ce qui donne un instantané atomique ;
-  4. copie vers le dossier de copies (reflink si le système de fichiers le permet) ;
+  4. copie vers le dossier des sauvegardes de la save (reflink si le système de fichiers le permet) ;
   5. vérification que le zip et l'en-tête se lisent, puis suppression du lien.
-- **Copie à froid** : copie directe du fichier le plus récent valide (§5.1).
-- **Contenu d'une copie** : le zip, plus l'instantané complet en base (pack, révision, mods et SHA1, branche, version d'installation, réglages, DLC, en-tête) [C-P0-12, S8].
-- **Copies automatiques** avant :
+- **Sauvegarde à froid** : copie directe du fichier le plus récent valide (§5.1).
+- **Contenu d'une sauvegarde** : le zip, plus l'instantané complet en base (pack, révision, mods et SHA1, branche, version d'installation, réglages, DLC, en-tête) [C-P0-12, S8].
+- **Sauvegardes de sécurité** automatiques avant :
   - un changement de mods (`pre_mods`) ;
-  - une bascule de headless (`pre_headless`) ;
   - une migration (`pre_migration`) ;
   - le remplacement d'une save (`pre_replace`) ;
   - une restauration (`pre_restore`).
-- **Copies planifiées** : toutes les 6 h par défaut, seulement si la partie tourne et que la save a changé. Elles passent leur tour si l'instance est occupée.
+- **Sauvegardes planifiées** : réglées **dans le menu de chaque save** (intervalle de 1 à 24 h ou heures fixes, nombre conservé, seulement si la partie tourne). Une save suit par défaut les réglages des Paramètres (toutes les 6 h, 10 conservées). Elles passent leur tour si l'instance est occupée ou si la save n'a pas changé.
 - **Espace disque** [S23] :
-  - avant toute copie, tout téléchargement de headless et toute migration, on vérifie l'espace libre (taille de la save × 2 + archive) ;
-  - si la copie de sécurité d'une opération risquée est impossible, **l'opération est refusée**.
+  - avant toute sauvegarde, tout téléchargement de headless et toute migration, on vérifie l'espace libre (taille de la save × 2 + archive) ;
+  - si la sauvegarde de sécurité d'une opération risquée est impossible, **l'opération est refusée**.
 - **Rotation, par save** :
+  - autosaves : rotation native de Factorio sur N emplacements ;
   - `scheduled` : on garde les N dernières (10 par défaut) ;
-  - copies avant changement : on garde les M dernières (20) ;
-  - **la dernière copie `pre_*` d'une save n'est jamais supprimée** ;
-  - les copies épinglées non plus ;
+  - sauvegardes avant changement : on garde les M dernières (20) ;
+  - **la dernière sauvegarde `pre_*` d'une save n'est jamais supprimée** ;
+  - les sauvegardes marquées « conservées » non plus ;
   - plafond disque global, avec une alerte quand on l'atteint.
-- **Volume séparé** : `FMM_BACKUP_DIR` permet un volume distinct. Le dossier n'a pas besoin de liens physiques, puisque ce sont des copies [S38]. L'export d'une copie depuis l'interface est possible.
+- **Volume séparé** : `FMM_BACKUP_DIR` permet de ranger les sauvegardes manuelles, planifiées et de sécurité sur un volume distinct (rangées par save). Le dossier n'a pas besoin de liens physiques [S38]. Le téléchargement d'une sauvegarde depuis l'interface est possible.
+- **Écriture des sauvegardes** (Paramètres) : `autosave_only_on_server` (les clients ne sauvegardent pas de leur côté) et `non_blocking_saving` (sauvegarde dans un processus forké, expérimental, Linux uniquement, RAM supplémentaire) de `server-settings.json`.
 
 ### 5.6 Tableau de bord (`metrics.rs`)
 
 - **CPU et RAM** : `sysinfo`, pour le système et pour le processus factorio.
-- **Disque** : `sysinfo::Disks`, pour le dossier de données et le dossier de copies.
+- **Disque** : `sysinfo::Disks`, pour le dossier de données et le dossier des sauvegardes.
 - **UPS** [F19], sans toucher aux succès :
   - on échantillonne `/time` toutes les 30 s ;
   - UPS ≈ 60 × Δtemps_de_jeu / Δtemps_réel, sur une **fenêtre de 120 s** ;
@@ -962,7 +969,7 @@ Le jeu ne reçoit jamais un second SIGINT.
   - mises à jour proposées ;
   - nouveau headless, avec « les joueurs doivent mettre à jour » ;
   - mod disparu du portail ;
-  - échec ou réussite d'une copie ;
+  - échec ou réussite d'une sauvegarde planifiée ;
   - fin d'une migration ;
   - arrivée ou départ de joueurs (désactivé par défaut).
 - **URL** [S19, F21] : analysée avec `url::Url`. On exige :
@@ -980,6 +987,7 @@ Le jeu ne reçoit jamais un second SIGINT.
   - `sha256sums()` lit `/download/sha256sums/` (lignes `<sha256>  <fichier>`) et en extrait les archives avec le motif `^factorio-headless_linux(-arm64)?_(\d+\.\d+\.\d+)\.tar\.xz$`, figé sur la fixture du spike ;
   - `latest_in_branch(branch, channel)` ;
   - `exact(version)` pour installer une version précise : save plus récente, épinglage, restauration [F1, C-P0-13, C-P1-12] ;
+  - `catalog()` : **toutes les versions publiées** du headless Linux, stables et expérimentales, des plus récentes jusqu'à 0.13 (2.x, 1.1, 1.0, 0.18, 0.17…), avec date et taille. Toute version du catalogue s'installe dans sa branche ; une save d'une branche sans installation est signalée avec « Installer X ». Source exacte (`sha256sums` complet ou pages `/download/archive`) à figer à l'implémentation ;
   - repli sur `updater.factorio.com/get-available-versions`.
 - **`install.rs`** :
   1. téléchargement de `https://factorio.com/get-download/<ver>/headless/<linux64|linux-arm64>` vers `headless/downloads/`. Il est gratuit et sans compte. L'espace disque est vérifié avant ;
@@ -1052,7 +1060,6 @@ Le jeu ne reçoit jamais un second SIGINT.
      - mises à jour proposées ;
      - mods manquants ou disparus du portail ;
      - headless en attente ;
-     - copie en échec ;
      - disque bas ;
      - Landlock indisponible ;
      - `public_url` en HTTP ;
@@ -1065,7 +1072,7 @@ Le jeu ne reçoit jamais un second SIGINT.
    - commandes refusées signalées tout de suite selon le rôle ;
    - bandeau rouge et case de confirmation pour les commandes qui désactivent les succès.
 4. **Saves** :
-   - liste : active, branche, pack figé ou partagé, taille, dernière partie, publique ;
+   - liste : active, branche, pack figé ou partagé, taille, dernière partie. Elle sert à choisir la save à lancer : **aucune save n'est distribuée**, le serveur lance la partie et c'est Factorio qui transmet la carte aux joueurs à la connexion ;
    - glisser-déposer pour l'upload ;
    - **assistant d'analyse**, une ligne par mod de `save_resolutions` : trouvé, téléchargé, introuvable, `hash_mismatch`, version voisine (avec avertissement), `crc_mismatch`. Actions : fournir le zip, fournir les réglages, accepter, retirer.
 5. **Détail d'une save** :
@@ -1074,14 +1081,18 @@ Le jeu ne reçoit jamais un second SIGINT.
    - DLC de la save ;
    - `mod-settings.dat` (téléverser, télécharger, supprimer ; proposition issue de `--sync-mods` avec un diff) ;
    - surcharge de `server-settings` ;
-   - copies de sauvegarde ;
-   - distribution : indicateur « distribuée aux joueurs » quand la save est la partie en cours, rappel des licences, lien `fmm://join`, page `/join` ;
+   - onglet **Sauvegardes** : autosaves natives de la save, sauvegardes manuelles (« Sauvegarder maintenant »), planifiées et de sécurité ; restauration avec aperçu ; **planification** des sauvegardes supplémentaires de cette save (réglages par défaut repris des Paramètres) ;
+   - connexion des joueurs : version du jeu requise, mods servis par le serveur et rappel des licences, lien `fmm://join` et page `/join` (mods de la partie en cours seulement ; la carte ne passe jamais par le manager) ;
    - actions : activer (aperçu), migrer, remplacer le fichier, détacher le pack, télécharger.
-6. **Nouvelle partie** : assistant en 4 étapes (branche, pack et DLC, génération de carte, réglages serveur).
+6. **Nouvelle partie** : assistant en 4 étapes (version, pack et DLC, génération de carte, réglages serveur) :
+   - sélecteur couvrant toutes les versions publiées (catalogue du §5.9), une version non installée étant téléchargée à la création ;
+   - choix des mods par **une seule barre de recherche** sur le dépôt du serveur et sur le portail (si ses identifiants sont configurés), puis choix de la version, la dernière version du portail compatible par défaut ; dépendances ajoutées automatiquement ;
+   - formulaire de carte **adapté au modpack** : ressources ajoutées par les mods, presets fournis par des mods, réglages startup qui influent sur la carte, surfaces ajoutées ; ce que le pack demande est appliqué d'office. Grille régulière, libellés et champs alignés.
 7. **Comparaison de deux saves** : mods ajoutés, retirés, de version, de SHA1 ou de CRC différents ; DLC différents.
 8. **Modpacks** :
    - liste, avec les saves liées ;
    - détail : version, source (portail, serveur ou patché), statut sur le portail, licence, SHA1 court, CRC, épinglage ;
+   - ajout d'un mod ou changement de version par la même recherche unifiée (dépôt + portail) qu'à l'écran 6 ;
    - édition avec **boîte d'aperçu** : changelog, mods importants, dépendances par save, mods retirés, saves touchées ;
    - révisions et restauration ;
    - export `.fmpack`.
@@ -1091,11 +1102,12 @@ Le jeu ne reçoit jamais un second SIGINT.
    - rappel de licence et interrupteur « ne jamais servir publiquement » ;
    - suppression des fichiers non référencés.
 10. **Mises à jour** : propositions de la nuit groupées par pack, changelog dépliable, bouton « préparer le changement ».
-11. **Headless** : branches installées, version courante, en attente ou épinglée ; bascule ; installation d'une branche ou d'une version exacte ; canal, avec un avertissement fort pour l'expérimental.
+11. **Headless** : branches installées, version courante, en attente ou épinglée ; bascule ; canal, avec un avertissement fort pour l'expérimental ; **catalogue de toutes les versions publiées** (2.x, 1.1, 1.0, 0.18, 0.17…) avec recherche, filtre stable / expérimental et installation ou épinglage de n'importe quelle version ; saves qu'aucune installation ne peut charger.
 12. **Joueurs** : onglets Admins (réservé au rôle admin), Whitelist (interrupteur « effectif au prochain démarrage »), Bannis ; historique des connexions.
-13. **Copies de sauvegarde** : planification, rétention, plafond disque, liste globale, restauration avec aperçu.
+13. ~~Copies de sauvegarde~~ : **supprimé**. Les sauvegardes sont rattachées à chaque save (écran 5) ; les réglages par défaut sont dans les Paramètres (écran 14).
 14. **Paramètres** :
-    - `server-settings` globaux (nom, description, tags, visibilité, mot de passe de jeu, autosave à 5 min par défaut, pause auto, `allow_commands`) ;
+    - `server-settings` globaux (nom, description, tags, visibilité, mot de passe de jeu, pause auto, `allow_commands`) ;
+    - onglet Sauvegardes : intervalle des autosaves (5 min par défaut) et nombre d'emplacements, `autosave_only_on_server`, `non_blocking_saving` (expérimental, Linux uniquement), réglages par défaut des sauvegardes planifiées ;
     - identifiants du portail et de factorio.com ;
     - Discord (langue, bouton de test) ;
     - URL publique, HTTPS, distribution (publier dans le matchmaking) ;
@@ -1202,7 +1214,7 @@ services:
       # - "443:8443"               # HTTPS intégré (tls.mode = acme)
     volumes:
       - fmm-data:/data
-      # - fmm-backups:/backups     # + FMM_BACKUP_DIR=/backups pour un volume de copies séparé
+      # - fmm-backups:/backups     # + FMM_BACKUP_DIR=/backups pour un volume de sauvegardes séparé
     environment:
       TZ: Europe/Paris
 volumes:
@@ -1216,10 +1228,10 @@ volumes:
 - **Arrêt** :
   - avec compose : `docker compose down`, dont le délai de 150 s permet la sauvegarde ;
   - avec `docker run` : `--stop-timeout 150`, sinon le délai par défaut de 10 s s'applique, y compris au bouton Stop de Docker Desktop [C-P2-5].
-- **Arrêts brutaux** [F20, S15] : quitter Docker Desktop, `wsl --shutdown`, une mise à jour ou un arrêt de Windows, la mise en veille peuvent couper la VM sans arrêt propre. La perte est bornée par l'autosave, à 5 min par défaut. On recommande des copies planifiées, et on rappelle le nettoyage des `*.tmp.zip` au démarrage.
+- **Arrêts brutaux** [F20, S15] : quitter Docker Desktop, `wsl --shutdown`, une mise à jour ou un arrêt de Windows, la mise en veille peuvent couper la VM sans arrêt propre. La perte est bornée par l'autosave, à 5 min par défaut. On recommande des sauvegardes planifiées, et on rappelle le nettoyage des `*.tmp.zip` au démarrage.
 - **Hôte ARM** (Windows ARM, Mac Apple Silicon) : la branche 2.0 n'existe pas en arm64. Il faut soit `--platform linux/amd64` (émulation lente), soit se limiter à la branche 2.1 et suivantes [C-P2-5].
 - **Limitation de débit** : sous Docker Desktop, tous les clients arrivent avec l'IP de la passerelle de la VM. Une limite par IP devient alors globale. Les seuils de l'API publique sont donc relevés dans ce cas, et il faut mettre un reverse proxy devant pour un usage public [S20].
-- **Sauvegarde des saves** : exporter les saves et les copies par l'interface.
+- **Sauvegarde des saves** : télécharger les saves et leurs sauvegardes par l'interface.
 
 ### 8.2 systemd (`deploy/fmm-server.service`)
 
@@ -1327,7 +1339,7 @@ stop_timeout_s = 120
 | **Cohérence du manifeste** [S3, F6, C-P0-9] | Pour la save active, on publie ce qui tourne (`save_last_run`), avec un bloc `pending` séparé. ETag = SHA-256 du corps. Statut sur le portail revalidé chaque nuit. Pas de publication tant que la save n'est pas `ready`. |
 | **CRC différent** | Mesure par le headless (`measure_crc`, activation), contexte inclus (réglages, DLC). Message « contenu Lua des étapes settings/data différent » : le spike montre que les réglages startup ne changent pas le CRC ; ils se comparent à part, via l'en-tête. Le manifeste publie le CRC. Le bureau signale « même version mais contenu différent » au lieu d'échouer au moment du join. |
 | **Démarrage avec des mods incomplets** [S1] | Contrôle avant lancement à **chaque** démarrage. `mods/` construit de façon atomique. `build_profile` échoue si un mod manque. |
-| **Perte de données** [C-P0-6, S2, S8, S17, S23] | SQLite transactionnel (`BEGIN IMMEDIATE`, `busy_timeout`). Démarrage sur le fichier le plus récent valide. Copies avec instantané complet, et diff qui porte sur le SHA1 et les réglages. Copie à chaud via un lien physique instantané. Contrôle de l'espace disque avant les opérations risquées. Rotation par save qui garde la dernière copie `pre_*`. Ramasse-miettes avec délai de grâce. `VACUUM INTO` chaque nuit. Arrêt propre dans le budget de l'hôte. Autosave à 5 min. `State::load` du bureau renvoie une erreur et garde `state.json.bak`. |
+| **Perte de données** [C-P0-6, S2, S8, S17, S23] | SQLite transactionnel (`BEGIN IMMEDIATE`, `busy_timeout`). Démarrage sur le fichier le plus récent valide. Sauvegardes avec instantané complet, et diff qui porte sur le SHA1 et les réglages. Sauvegarde à chaud via un lien physique instantané. Contrôle de l'espace disque avant les opérations risquées. Rotation par save qui garde la dernière sauvegarde `pre_*`. Ramasse-miettes avec délai de grâce. `VACUUM INTO` chaque nuit. Arrêt propre dans le budget de l'hôte. Autosave à 5 min. `State::load` du bureau renvoie une erreur et garde `state.json.bak`. |
 | **Montée de version** [S10] | Copie de la base avant migration. Refus si la base est plus récente que le binaire. `LAYOUT_VERSION`. Migrations publiées jamais modifiées. Bases témoins en CI. Étiquette Docker majeure épinglée. |
 | **Concurrence** [S11, S25] | Acteur unique propriétaire de l'instance, réponses 202 ou 409. Téléchargements faits hors de la file. Compteur de génération. Jeton d'aperçu à usage unique. |
 | **Crash du manager** [S9, S14] | Isolation des paniques. Reprise au démarrage (§3.9). Fichier PID vérifié par starttime et exe. |
@@ -1361,10 +1373,10 @@ Tout est livré d'un coup, mais chaque étape se termine sur des tests au vert *
 | 12 | Superviseur (acteur unique, génération, 202/409), contrôle avant lancement, choix du fichier, RCON (port vérifié), parsing des logs, joueurs, arrêt propre et budget, PDEATHSIG avec `Handle::enter`, fichier PID, `env_clear`, Landlock, isolation des paniques, reprise au démarrage (§3.9) | **`fake-factorio`**, construit sur les fixtures du spike : démarrage, arrêt, crash → relance sur l'autosave, crash du manager → reprise, `mods/` incomplet → refus, PID réutilisé → aucun signal, Landlock qui refuse la lecture de `fmm.db` | Aucun démarrage possible avec un mod manquant. Un crash relance sur l'autosave la plus récente. Le jeu ne lit pas `secret.key`. | XL |
 | 13 | Dépôt de blobs (0444), import portail et upload, `hash_mismatch` ou patch (réversion), ramasse-miettes par marquage et balayage | Réversion puis relecture (`info.json` et dossier), bornes u16, déduplication, zip bomb rejetée, blob référencé par un backup conservé | Un blob utilisé par une copie n'est jamais supprimé. | M |
 | 14 | Saves : upload (déplacement avant analyse, privée par défaut), version ≥ installation, `save_resolutions`, `nearest_candidate`, `measure_crc`, DLC par save, packs figés ou partagés, révisions, impact, comparaison, `--sync-mods` ou parseur des réglages, `PUT /saves/{id}/file`, suppression | Mock du portail (mod supprimé, version supprimée, déprécié) ; save plus récente que l'installation ; scénarios de bout en bout avec `fake-factorio` | Une save avec 1 mod supprimé, 1 version supprimée et 1 hash différent arrive en `ready` après les choix de l'admin, avec les CRC en base. | L |
-| 15 | Activation, construction atomique de l'instance, copies `pre_*` avec instantané, jeton d'aperçu complet, `save_last_run`, capture des CRC | `fake-factorio` : bascule A → B ; jeton expiré, réutilisé ou périmé → 409 | Une bascule A → B crée `pre_mods`. `mods/` ne contient que les liens attendus. CRC et `save_last_run` en base. Audit et Discord émis. | M |
+| 15 | Activation, construction atomique de l'instance, sauvegardes `pre_*` avec instantané, jeton d'aperçu complet, `save_last_run`, capture des CRC | `fake-factorio` : bascule A → B ; jeton expiré, réutilisé ou périmé → 409 | Une bascule A → B crée `pre_mods`. `mods/` ne contient que les liens attendus. CRC et `save_last_run` en base. Audit et Discord émis. | M |
 | 16 | Mises à jour avec alertes, planificateur nocturne, revalidation du statut sur le portail, propositions, headless en attente (jamais sur un redémarrage automatique) | Horloge injectée (`tokio::time::pause`) ; mod disparu → `source=server` ; aucune application | Aucune proposition appliquée seule. Une disparition du portail change l'ETag. | M |
-| 17 | Nouvelle partie, migration de branche, restauration de copie (§3.8), retéléchargement d'une installation retirée | Arguments vérifiés avec `fake-factorio` ; restauration après migration ; e2e réel en CI de nuit | Une migration ratée se restaure en un clic (pack, branche, réglages, DLC rétablis). | L |
-| 18 | Joueurs (fusion à trois sources, liste d'autorisations, noms validés), server-settings globaux + surcharge, Discord (URL analysée, sans redirection, sans mentions, locale), métriques, copies planifiées (lien physique instantané), rotation par save, contrôle de l'espace disque | Faux webhook (axum local) ; rotation ; réconciliation avec ban en jeu puis crash ; `/c` refusé à un operator sous toutes ses formes | Un operator ne peut exécuter aucune commande Lua. La dernière copie `pre_*` survit à la rotation. | M |
+| 17 | Nouvelle partie, migration de branche, restauration d'une sauvegarde (§3.8), retéléchargement d'une installation retirée | Arguments vérifiés avec `fake-factorio` ; restauration après migration ; e2e réel en CI de nuit | Une migration ratée se restaure en un clic (pack, branche, réglages, DLC rétablis). | L |
+| 18 | Joueurs (fusion à trois sources, liste d'autorisations, noms validés), server-settings globaux + surcharge, Discord (URL analysée, sans redirection, sans mentions, locale), métriques, autosaves et sauvegardes planifiées par save (lien physique instantané), rotation par save, contrôle de l'espace disque | Faux webhook (axum local) ; rotation ; réconciliation avec ban en jeu puis crash ; `/c` refusé à un operator sous toutes ses formes | Un operator ne peut exécuter aucune commande Lua. La dernière sauvegarde `pre_*` survit à la rotation. | M |
 | 19 | API publique : écouteur public, `/.well-known`, manifeste de la partie en cours (`save_last_run` + `pending`, ETag hash, signature ed25519), `/files` (cas de secours et `serve_public`), page `/join` (FR/EN), export `.fmpack` sans zips | Seuls les fichiers référencés et publics sont servis ; ETag/304 ; signature valide ; aucune partie en cours → 503 ; limitation de débit | Un manifeste annonce toujours ce qui tourne. | M |
 | 20 | Interface Svelte : tous les écrans, i18n, thème (parallélisable dès l'étape 10) | `svelte-check`, Vitest, Playwright contre `fmm-server` + `fake-factorio` (artefacts CI) | Parcours Playwright : setup, upload, résolution, activation, console, copie, restauration. | XL |
 | 21 | HTTPS (acme, fichiers), proxys de confiance (`X-Forwarded-For` lu de droite à gauche), `__Host-` | Certificats auto-signés (`rcgen`) ; job CI facultatif avec Pebble | Login refusé en HTTP clair hors local ou proxy de confiance. | S |

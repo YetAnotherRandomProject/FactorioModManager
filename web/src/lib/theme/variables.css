@@ -1,0 +1,131 @@
+/*
+ * Jetons de design. Inspirés de l'interface de Factorio, recréés en CSS uniquement
+ * (aucune ressource graphique de Wube). Toujours utiliser ces variables dans les composants.
+ */
+:root {
+	/* Surfaces */
+	--c-page: #1b1a1b; /* fond de page, derrière les fenêtres */
+	--c-frame: #313031; /* fenêtre / panneau */
+	--c-deep: #242324; /* zone en creux */
+	--c-shallow: #403f40; /* zone en relief dans un panneau */
+	--c-row: #2b2a2b; /* ligne de tableau paire */
+	--c-row-alt: #272627; /* ligne de tableau impaire */
+	--c-row-hover: #3a3532; /* survol d'une ligne */
+	--c-row-selected: #5a4320; /* ligne sélectionnée */
+	--c-divider: #1a191a;
+	--c-divider-light: #4a494a;
+
+	/* Texte */
+	--c-text: #ececec;
+	--c-text-muted: #b4b4b4;
+	--c-text-dim: #858485;
+	--c-text-inverse: #141414;
+	--c-heading: #ffe6c0; /* titres beige */
+	--c-ocre: #e3b567; /* sous-titres, accents ocre */
+	--c-link: #ffbb55;
+
+	/* Actions */
+	--c-orange: #ff9f1b;
+	--c-orange-hi: #ffb84d;
+	--c-orange-lo: #c8740b;
+	--c-green: #5eb663;
+	--c-green-hi: #7fd283;
+	--c-green-lo: #3f8a45;
+	--c-red: #e04848;
+	--c-red-hi: #f26a6a;
+	--c-red-lo: #a52e2e;
+	--c-grey: #9c9c9c;
+	--c-grey-hi: #b9b9b9;
+	--c-grey-lo: #757575;
+
+	/* Statuts */
+	--c-ok: #6fcf74;
+	--c-warn: #ffc93d;
+	--c-error: #ff5f55;
+	--c-info: #6cb4ff;
+	--c-neutral: #a5a5a5;
+	--c-ok-bg: rgba(94, 182, 99, 0.16);
+	--c-warn-bg: rgba(255, 201, 61, 0.14);
+	--c-error-bg: rgba(255, 95, 85, 0.15);
+	--c-info-bg: rgba(108, 180, 255, 0.14);
+	--c-neutral-bg: rgba(165, 165, 165, 0.12);
+
+	/* Séries de graphiques */
+	--c-chart-1: #ff9f1b;
+	--c-chart-2: #6cb4ff;
+	--c-chart-3: #6fcf74;
+	--c-chart-4: #d98cff;
+	--c-chart-grid: rgba(255, 255, 255, 0.07);
+
+	/* Reliefs */
+	--sh-window: 0 0 0 1px #000, inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 6px 18px rgba(0, 0, 0, 0.55);
+	--sh-raised: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+		0 0 0 1px #0c0c0c;
+	--sh-inset: inset 0 0 0 1px #0b0b0b, inset 0 2px 5px rgba(0, 0, 0, 0.8),
+		0 1px 0 rgba(255, 255, 255, 0.07);
+	--sh-btn: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -2px 0 rgba(0, 0, 0, 0.28),
+		0 0 0 1px #000, 0 2px 2px rgba(0, 0, 0, 0.5);
+	--sh-btn-pressed: inset 0 2px 4px rgba(0, 0, 0, 0.5), 0 0 0 1px #000;
+	--sh-focus: 0 0 0 2px var(--c-orange);
+	--sh-popover: 0 0 0 1px #000, 0 8px 24px rgba(0, 0, 0, 0.6);
+
+	/* Typographie */
+	--font: 'Titillium Web', 'Segoe UI', system-ui, sans-serif;
+	--font-mono: ui-monospace, 'Cascadia Mono', 'Consolas', 'DejaVu Sans Mono', monospace;
+	--fs-xs: 11px;
+	--fs-sm: 12.5px;
+	--fs-md: 14px;
+	--fs-lg: 16px;
+	--fs-xl: 20px;
+	--fs-xxl: 28px;
+	--lh: 1.4;
+
+	/* Espacements (réduits en mode compact) */
+	--sp-1: 2px;
+	--sp-2: 4px;
+	--sp-3: 8px;
+	--sp-4: 12px;
+	--sp-5: 16px;
+	--sp-6: 24px;
+	--sp-7: 32px;
+
+	/* Contrôles */
+	--control-h: 30px;
+	--control-h-sm: 24px;
+	--control-h-lg: 38px;
+	--row-h: 30px;
+	--radius: 2px;
+	--sidebar-w: 224px;
+	--topbar-h: 48px;
+
+	--t-fast: 90ms;
+	--t-med: 160ms;
+	--z-sticky: 10;
+	--z-popover: 50;
+	--z-modal: 100;
+	--z-toast: 200;
+	--z-tooltip: 300;
+}
+
+:root[data-density='compact'] {
+	--fs-xs: 10.5px;
+	--fs-sm: 11.5px;
+	--fs-md: 13px;
+	--fs-lg: 14.5px;
+	--fs-xl: 18px;
+	--fs-xxl: 24px;
+	--lh: 1.3;
+	--sp-1: 1px;
+	--sp-2: 3px;
+	--sp-3: 6px;
+	--sp-4: 8px;
+	--sp-5: 12px;
+	--sp-6: 16px;
+	--sp-7: 24px;
+	--control-h: 25px;
+	--control-h-sm: 21px;
+	--control-h-lg: 32px;
+	--row-h: 24px;
+	--sidebar-w: 200px;
+	--topbar-h: 40px;
+}

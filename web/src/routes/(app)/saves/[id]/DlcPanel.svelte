@@ -1,0 +1,81 @@
+<!--
+	Détail d'une save : DLC de la save (`save_builtins`, PLAN.md §2.2). Deux saves qui partagent
+	un pack peuvent avoir des DLC différents ; la closure (DLC requis ou incompatibles) est
+	recalculée sur le couple (pack, DLC de la save).
+-->
+<script lang="ts">
+	import { Puzzle } from '@lucide/svelte';
+	import { t } from '#lib/i18n/index.ts';
+	import { server } from '#lib/mock/instance.svelte.ts';
+	import { saves } from '#lib/mock/saves.svelte.ts';
+	import { dlcIssues } from '#lib/mock/saves.ts';
+	import { session } from '#lib/mock/session.svelte.ts';
+	import { BUILTIN_MODS, type BuiltinMod, type Save } from '#lib/mock/types.ts';
+	import { latency } from '#lib/mock/util.ts';
+	import { Alert, Button, Panel, Toggle, toast } from '#lib/ui/index.ts';
+
+	interface Props {
+		save: Save;
+	}
+
+	let { save }: Props = $props();
+
+	let draft = $state<Record<BuiltinMod, boolean>>({ 'space-age': false, quality: false, 'elevated-rails': false });
+	let saving = $state(false);
+
+	$effect(() => {
+		draft = { ...save.builtins };
+	});
+
+	const pack = $derived(saves.pack(save.packId));
+	const canManage = $derived(session.can('game.manage'));
+	const changed = $derived(BUILTIN_MODS.some((b) => draft[b] !== save.builtins[b]));
+	const issues = $derived(dlcIssues(pack?.mods.filter((m) => m.enabled).map((m) => m.name) ?? [], draft));
+	const running = $derived(saves.isActive(save) && server.isRunning);
+
+	async function apply() {
+		saving = true;
+		await latency(300, 600);
+		saves.setBuiltins(save.id, draft);
+		saving = false;
+		toast.success(t('saves.dlc.saved'), { title: running ? t('saves.dlc.nextStart') : undefined });
+	}
+</script>
+
+<Panel title={t('saves.dlc.title')} icon={Puzzle}>
+	<div class="stack">
+		<p class="dim small">{t('saves.dlc.intro')}</p>
+		{#each BUILTIN_MODS as dlc (dlc)}
+			<Toggle
+				bind:checked={draft[dlc]}
+				label={t(`common.dlc.${dlc}`)}
+				description={t(`saves.dlc.hint.${dlc}`)}
+				disabled={!canManage || save.status === 'error'}
+			/>
+		{/each}
+		{#if draft['space-age']}
+			<Alert kind="warn" compact>{t('saves.dlc.spaceAgeWarn')}</Alert>
+		{/if}
+		{#each issues as issue (issue.mod + issue.dlc)}
+			<Alert kind="error" compact>{t(`saves.wizard.closure.${issue.kind}`, { mod: issue.mod, dlc: t(`common.dlc.${issue.dlc}`) })}</Alert>
+		{/each}
+		{#if changed}
+			<Alert kind="info" compact>{running ? t('saves.dlc.changedRunning') : t('saves.dlc.changed')}</Alert>
+			<div class="row end">
+				<Button variant="ghost" onclick={() => (draft = { ...save.builtins })}>{t('common.actions.cancel')}</Button>
+				<Button variant="confirm" loading={saving} disabled={issues.length > 0} onclick={apply}>{t('common.actions.save')}</Button>
+			</div>
+		{/if}
+	</div>
+</Panel>
+
+<style>
+	.small {
+		font-size: var(--fs-xs);
+		margin: 0;
+	}
+
+	.end {
+		justify-content: flex-end;
+	}
+</style>

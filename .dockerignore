@@ -1,0 +1,9 @@
+target
+**/node_modules
+web/build
+web/.svelte-kit
+tools
+.git
+.idea
+.claude
+docs

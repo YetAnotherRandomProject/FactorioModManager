@@ -3016,6 +3016,7 @@ pub fn run() -> Result<()> {
         }
     };
     journal::init(paths.data.join("journal.log"));
+    fmm_core::set_logger(|m| journal::log(m));
     journal::log(format!("Démarrage de Factorio Mod Manager v{}", env!("CARGO_PKG_VERSION")));
     let mut config = Config::load(&paths.data.join("config.json"));
     if config.factorio_user_dir.is_none() {

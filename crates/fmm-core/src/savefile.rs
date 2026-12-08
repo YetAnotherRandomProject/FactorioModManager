@@ -1,4 +1,4 @@
-//! Lecture des mods d'une sauvegarde Factorio (en-tête de `level-init.dat` / `level.dat0`).
+//! Lecture des mods d'une sauvegarde Factorio (en-tête de `level.dat0`, à défaut `level-init.dat`).
 //!
 //! L'en-tête commence par la version du jeu (4 × u16), puis des champs qui changent selon
 //! les versions, puis la liste des mods : nombre, puis pour chacun nom, version et CRC.
@@ -19,6 +19,8 @@ pub struct SaveMods {
     pub game_version: String,
     /// Mods de la partie, mods intégrés compris (base, DLC).
     pub mods: Vec<(String, Version)>,
+    /// CRC de chaque mod, dans l'ordre de `mods` (calculé par le jeu sur settings*.lua et data*.lua).
+    pub crcs: Vec<u32>,
 }
 
 /// Octets lus au maximum : la liste des mods tient largement dedans.
@@ -33,8 +35,10 @@ pub fn read(path: &Path) -> Result<SaveMods> {
             .min_by_key(|n| n.len())
             .map(|s| s.to_string())
     };
-    let entry = pick("/level-init.dat", &zip)
-        .or_else(|| pick("/level.dat0", &zip))
+    // level.dat0 reflète la dernière sauvegarde ; level-init.dat garde l'état de la création
+    // (mods d'origine) et peut être périmé : il ne sert qu'en dernier recours.
+    let entry = pick("/level.dat0", &zip)
+        .or_else(|| pick("/level-init.dat", &zip))
         .or_else(|| pick("/level.dat", &zip))
         .ok_or_else(|| anyhow!("{} ne ressemble pas à une sauvegarde Factorio", path.display()))?;
     let mut raw = Vec::new();
@@ -64,20 +68,21 @@ pub fn parse(data: &[u8]) -> Result<SaveMods> {
     // Premier emplacement d'où se relit une liste de mods complète contenant `base`.
     let search_end = data.len().min(64 * 1024);
     for at in 8..search_end {
-        if let Some(mods) = read_mod_list(data, at) {
-            return Ok(SaveMods { game_version, mods });
+        if let Some((mods, crcs)) = read_mod_list(data, at) {
+            return Ok(SaveMods { game_version, mods, crcs });
         }
     }
     Err(anyhow!("liste des mods introuvable dans la sauvegarde (format non reconnu)"))
 }
 
-fn read_mod_list(data: &[u8], at: usize) -> Option<Vec<(String, Version)>> {
+fn read_mod_list(data: &[u8], at: usize) -> Option<(Vec<(String, Version)>, Vec<u32>)> {
     let mut r = Reader { data, pos: at };
     let count = r.opt_u32()? as usize;
     if count == 0 || count > 10_000 {
         return None;
     }
     let mut mods = Vec::with_capacity(count);
+    let mut crcs = Vec::with_capacity(count);
     for _ in 0..count {
         let name = r.string()?;
         let valid = !name.is_empty()
@@ -87,10 +92,11 @@ fn read_mod_list(data: &[u8], at: usize) -> Option<Vec<(String, Version)>> {
             return None;
         }
         let v = Version(r.opt_u16()? as u32, r.opt_u16()? as u32, r.opt_u16()? as u32);
-        r.skip(4)?; // CRC
+        let crc = r.take(4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))?;
         mods.push((name, v));
+        crcs.push(crc);
     }
-    mods.iter().any(|(n, _)| n == "base").then_some(mods)
+    mods.iter().any(|(n, _)| n == "base").then_some((mods, crcs))
 }
 
 struct Reader<'a> {
@@ -103,9 +109,6 @@ impl Reader<'_> {
         let s = self.data.get(self.pos..self.pos + n)?;
         self.pos += n;
         Some(s)
-    }
-    fn skip(&mut self, n: usize) -> Option<()> {
-        self.take(n).map(|_| ())
     }
     fn u8(&mut self) -> Option<u8> {
         self.take(1).map(|b| b[0])
@@ -167,6 +170,33 @@ mod tests {
         assert_eq!(s.game_version, "1.1.57");
         assert_eq!(s.mods.len(), 3);
         assert_eq!(s.mods[2].0, "WideChests");
+    }
+
+    fn fixture(rel: &str) -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/spike/fixtures/saves").join(rel)
+    }
+
+    /// Saves créées par le spike avec un vrai headless : level-init.dat garde fmm-spike-plain
+    /// 1.0.0, level.dat0 (dernière sauvegarde) a 1.1.0.
+    #[test]
+    fn reads_level_dat0_not_stale_level_init() {
+        for v in ["2.0.77", "2.1.25"] {
+            let s = read(&fixture(&format!("{v}/save-stale-level-init.zip"))).unwrap();
+            assert_eq!(s.game_version, v);
+            let plain = s.mods.iter().find(|(n, _)| n == "fmm-spike-plain").unwrap();
+            assert_eq!(plain.1, Version(1, 1, 0), "{v}");
+            assert_eq!(s.crcs.len(), s.mods.len());
+        }
+    }
+
+    #[test]
+    fn reads_crcs() {
+        let s = read(&fixture("2.1.25/save-custom-sa.zip")).unwrap();
+        let crc = |name: &str| s.crcs[s.mods.iter().position(|(n, _)| n == name).unwrap()];
+        // Valeurs relevées sur les lignes « Checksum of » du headless 2.1.25.
+        assert_eq!(crc("fmm-spike-settings"), 610067999);
+        assert_eq!(crc("fmm-spike-dep"), 4029908934);
+        assert!(s.mods.iter().any(|(n, _)| n == "space-age"));
     }
 
     /// Lit une vraie sauvegarde : `FMM_TEST_SAVE=chemin cargo test -- --ignored real_save`.

@@ -5,9 +5,33 @@
 //! l'IDE et `cargo check --workspace` fonctionnent sur le poste de développement.
 
 #[cfg(unix)]
-fn main() {
-    eprintln!("fmm-server {} : en cours de développement.", env!("CARGO_PKG_VERSION"));
-    std::process::exit(1);
+mod api;
+#[cfg(unix)]
+mod auth;
+#[cfg(unix)]
+mod game;
+#[cfg(unix)]
+mod headless;
+#[cfg(unix)]
+mod jobs;
+#[cfg(unix)]
+mod rcon;
+#[cfg(unix)]
+mod saves;
+#[cfg(unix)]
+mod state;
+
+#[cfg(unix)]
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
+        )
+        .init();
+    fmm_core::set_logger(|m| tracing::info!("{m}"));
+    let app = state::load(state::Config::from_env())?;
+    api::serve(app).await
 }
 
 #[cfg(not(unix))]

@@ -308,7 +308,7 @@ impl Portal {
             match self.download_once(release, username, token, dest_dir, &mut progress) {
                 Ok(p) => return Ok(p),
                 Err(e) if attempt < DOWNLOAD_ATTEMPTS && is_transient(&e) => {
-                    crate::journal::log(format!(
+                    crate::log(format!(
                         "Téléchargement de {} interrompu ({e:#}) : nouvel essai ({}/{DOWNLOAD_ATTEMPTS}).",
                         release.file_name,
                         attempt + 1
@@ -520,14 +520,14 @@ Version: 1.0.0
         assert!(!mid.contains("Nouveau truc"));
     }
 
-    /// Test réseau : télécharge un petit mod avec les identifiants de player-data.json.
-    /// Lancer avec `cargo test -- --ignored download_real_mod`.
+    /// Test réseau : télécharge un petit mod (identifiants dans FMM_TEST_USER / FMM_TEST_TOKEN).
+    /// Lancer avec `cargo test -p fmm-core -- --ignored download_real_mod`.
     #[test]
     #[ignore]
     fn download_real_mod() {
-        let user_dir = crate::factorio::default_user_dir().expect("dossier Factorio");
-        let (u, t) = crate::factorio::read_credentials(&user_dir).expect("identifiants");
-        let tmp = std::env::temp_dir().join(format!("fmm-dl-{}", crate::modpack::new_id()));
+        let u = std::env::var("FMM_TEST_USER").expect("FMM_TEST_USER");
+        let t = std::env::var("FMM_TEST_TOKEN").expect("FMM_TEST_TOKEN");
+        let tmp = std::env::temp_dir().join(format!("fmm-dl-{}", std::process::id()));
         let portal = Portal::new(tmp.join("cache")).unwrap();
         let full = portal.full("flib").unwrap();
         let rel = full.best_release("2.0", None).unwrap();

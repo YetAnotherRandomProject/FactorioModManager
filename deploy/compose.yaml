@@ -1,0 +1,16 @@
+services:
+  fmm-server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: fmm-server
+    restart: unless-stopped
+    ports:
+      - "8080:8080"        # interface web (mettre un reverse proxy HTTPS devant si exposé sur Internet)
+      - "34197:34197/udp"  # partie Factorio
+    volumes:
+      - fmm-data:/data
+    # Laisse le temps à la partie de sauvegarder à l'arrêt.
+    stop_grace_period: 3m
+volumes:
+  fmm-data:

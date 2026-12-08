@@ -2,3 +2,6 @@
 /.idea/
 /tools/spike/.cache/
 /tools/spike/.work/
+/web/node_modules/
+/web/build/
+/web/.svelte-kit/

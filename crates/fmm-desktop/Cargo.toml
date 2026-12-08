@@ -14,6 +14,7 @@ name = "FactorioModManager"
 path = "src/main.rs"
 
 [dependencies]
+fmm-core = { path = "../fmm-core" }
 slint = { version = "1.19", features = ["unstable-winit-030"] }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 serde = { version = "1", features = ["derive"] }

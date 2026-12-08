@@ -2,7 +2,7 @@
 members = ["crates/*"]
 # `cargo build` / `cargo test` à la racine (CI, IDE sous Windows) ne construisent que l'app
 # de bureau : le serveur ne vise que Linux (voir docs/server-manager/PLAN.md).
-default-members = ["crates/fmm-desktop"]
+default-members = ["crates/fmm-core", "crates/fmm-desktop"]
 resolver = "3"
 
 [workspace.package]
