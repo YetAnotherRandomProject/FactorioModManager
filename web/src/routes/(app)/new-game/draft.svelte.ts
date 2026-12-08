@@ -60,6 +60,8 @@ import { saves } from '#lib/mock/saves.svelte.ts';
 import { BUILTIN_MODS, type BuiltinMod, type HeadlessInstall, type Pack, type Save } from '#lib/mock/types.ts';
 import { fakeCrc, fakeHash, latency, ulid } from '#lib/mock/util.ts';
 import { headless } from '../headless/headless.svelte.ts';
+import { mode } from '#lib/api/mode.ts';
+import { createGame } from '#lib/api/live.svelte.ts';
 
 export type PackMode = 'new' | 'shared';
 export type MapSource = 'preset' | 'exchange';
@@ -632,6 +634,41 @@ export class Draft {
 		audit.record('headless.install', { kind: 'headless', id: rel.version }, { reason: 'new_game' });
 	}
 
+	/** Création sur le vrai serveur (`POST /api/games/new`). */
+	async #createLive(name: string, version: string, _count: number): Promise<string | null> {
+		const parse = (text: string): unknown => {
+			try {
+				return JSON.parse(text);
+			} catch {
+				return undefined;
+			}
+		};
+		const dlc = hasBuiltinDlc(version) ? BUILTIN_MODS.map((b) => ({ name: b, version, enabled: this.builtins[b] })) : [];
+		try {
+			const r = await createGame({
+				name,
+				version,
+				mods: [...this.effectiveMods.map((m) => ({ name: m.name, version: m.version, enabled: m.enabled })), ...dlc],
+				map_gen_settings: this.mapSource === 'preset' ? parse(this.genJson) : undefined,
+				map_settings: this.mapSource === 'preset' ? parse(this.settingsJson) : undefined,
+				seed: this.seedValue
+			});
+			this.jobId = r.jobId;
+			const ok = await r.done;
+			this.jobId = null;
+			if (!ok) {
+				this.failed = true;
+				return null;
+			}
+			this.createdId = r.saveId;
+			return r.saveId;
+		} catch {
+			this.failed = true;
+			this.jobId = null;
+			return null;
+		}
+	}
+
 	/** Lance la tâche de création ; résout avec l'id de la nouvelle save, ou null. */
 	async create(): Promise<string | null> {
 		const rel = this.release;
@@ -643,6 +680,7 @@ export class Draft {
 		const enabled = this.effectiveMods.filter((m) => m.enabled);
 		const downloads = this.portalDownloads;
 		const startupCount = this.startupChanged.length;
+		if (mode.live) return this.#createLive(name, version, enabled.length);
 		const job = jobs.simulate('new_game', {
 			target: name,
 			durationMs: 7500 + (needsInstall ? 3000 : 0) + downloads.length * 400,

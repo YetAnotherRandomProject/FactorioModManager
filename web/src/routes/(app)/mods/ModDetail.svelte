@@ -150,7 +150,7 @@
 
 {#snippet depsValue()}
 	<span class="deps">
-		{#each file.dependencies as dep (dep)}<code>{dep}</code>{/each}
+		{#each file.dependencies as dep, i (i)}<code>{dep}</code>{/each}
 	</span>
 {/snippet}
 

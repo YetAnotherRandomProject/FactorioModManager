@@ -7,7 +7,7 @@
 	import { Download, FlaskConical } from '@lucide/svelte';
 	import { formatBytes, formatDate, t } from '#lib/i18n/index.ts';
 	import { SERVER } from '#lib/mock/core.ts';
-	import { DATA_FREE, builtinsOf, checkInstall, compareVersions, savesNewerThan, type InstallCheck } from '#lib/mock/partie-headless-copies.ts';
+	import { builtinsOf, checkInstall, compareVersions, savesNewerThan, type InstallCheck } from '#lib/mock/partie-headless-copies.ts';
 	import { saves } from '#lib/mock/saves.svelte.ts';
 	import { Alert, Button, Checkbox, KeyValue, Modal, toast } from '#lib/ui/index.ts';
 	import type { KeyValueItem } from '#lib/ui/types.ts';
@@ -32,7 +32,7 @@
 
 	const check = $derived<InstallCheck | null>(version ? checkInstall(version, headless.installedVersions) : null);
 	const rel = $derived(check?.ok ? check.release : null);
-	const enoughSpace = $derived(check?.ok ? check.required * 1.2 < DATA_FREE : true);
+	const enoughSpace = $derived(check?.ok ? check.required * 1.2 < SERVER.disks.data.total - SERVER.disks.data.used : true);
 	const branchState = $derived(rel ? headless.branch(rel.branch) : undefined);
 	const current = $derived(rel ? headless.current(rel.branch) : undefined);
 	const newerSaves = $derived(rel && branchState ? savesNewerThan(rel.branch, rel.version, saves.list) : []);
@@ -59,7 +59,7 @@
 						mono: builtinsOf(rel.version).length > 0
 					},
 					{ label: t('partie-headless-copies.headless.install.archive'), value: `factorio-headless_linux64_${rel.version}.tar.xz · ${formatBytes(rel.archiveSize)}`, mono: true },
-					{ label: t('partie-headless-copies.headless.install.space'), value: t('partie-headless-copies.headless.install.spaceValue', { needed: formatBytes(rel.archiveSize + rel.installedSize), free: formatBytes(DATA_FREE) }) },
+					{ label: t('partie-headless-copies.headless.install.space'), value: t('partie-headless-copies.headless.install.spaceValue', { needed: formatBytes(rel.archiveSize + rel.installedSize), free: formatBytes(SERVER.disks.data.total - SERVER.disks.data.used) }) },
 					{ label: t('partie-headless-copies.headless.install.verification'), value: t('partie-headless-copies.headless.install.verificationValue') },
 					{ label: t('partie-headless-copies.headless.install.target'), value: `/data/headless/${rel.version}-${SERVER.arch}/`, mono: true }
 				]

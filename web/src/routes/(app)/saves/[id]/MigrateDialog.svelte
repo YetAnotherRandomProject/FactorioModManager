@@ -4,12 +4,13 @@
 	copie `pre_migration`, nouveau pack figé (le pack partagé d'origine reste intact).
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import { CircleArrowUp } from '@lucide/svelte';
 	import { t } from '#lib/i18n/index.ts';
 	import { server } from '#lib/mock/instance.svelte.ts';
 	import { saves } from '#lib/mock/saves.svelte.ts';
-	import { MIGRATION_NEW_DEPS, installFor, latestBranch, migrationPlan, type MigrationLine } from '#lib/mock/saves.ts';
-	import { Alert, Badge, Button, Checkbox, Modal, Table, Toggle, toast } from '#lib/ui/index.ts';
+	import { MIGRATION_NEW_DEPS, installFor, latestBranch, type MigrationLine } from '#lib/mock/saves.ts';
+	import { Alert, Badge, Button, Checkbox, Modal, Spinner, Table, Toggle, toast } from '#lib/ui/index.ts';
 	import type { Column, Status } from '#lib/ui/types.ts';
 
 	interface Props {
@@ -27,7 +28,9 @@
 	const pack = $derived(saves.pack(save?.packId));
 	const target = $derived(latestBranch());
 	const install = $derived(installFor(target, '0'));
-	const plan = $derived(migrationPlan(pack));
+	let plan = $state<MigrationLine[]>([]);
+	let planLoading = $state(false);
+	let planError = $state<string | null>(null);
 	const lost = $derived(plan.filter((l) => l.result === 'none'));
 	const patched = $derived(plan.filter((l) => l.result === 'patched'));
 	const busy = $derived(!!server.busyJob);
@@ -37,8 +40,21 @@
 		if (open) {
 			ack = false;
 			keepRunning = false;
+			void loadPlan();
 		}
 	});
+
+	async function loadPlan() {
+		planLoading = true;
+		planError = null;
+		try {
+			plan = await saves.migrationPlanFor(saveId, target);
+		} catch (e) {
+			plan = [];
+			planError = e instanceof Error ? e.message : String(e);
+		}
+		planLoading = false;
+	}
 
 	const look: Record<MigrationLine['result'], Status> = { ok: 'ok', none: 'error', patched: 'warn' };
 
@@ -72,8 +88,14 @@
 			{#if isRunning}
 				<Alert kind="error">{t('saves.migrate.running')}</Alert>
 			{/if}
-			<Table {columns} rows={plan} rowKey={(l) => l.name} maxHeight="280px" rowClass={(l) => (l.result === 'none' ? 'error' : l.result === 'patched' ? 'warn' : '')} />
-			{#if MIGRATION_NEW_DEPS.length}
+			{#if planLoading}
+				<div class="center"><Spinner label={t('saves.migrate.loadingPlan')} /></div>
+			{:else if planError}
+				<Alert kind="error">{planError}</Alert>
+			{:else}
+				<Table {columns} rows={plan} rowKey={(l) => l.name} maxHeight="280px" rowClass={(l) => (l.result === 'none' ? 'error' : l.result === 'patched' ? 'warn' : '')} />
+			{/if}
+			{#if !mode.live && MIGRATION_NEW_DEPS.length}
 				<Alert kind="info" compact title={t('saves.migrate.newDeps')}>
 					{MIGRATION_NEW_DEPS.map((d) => t('saves.migrate.dep', { mod: d.mod, requires: d.requires })).join(' · ')}
 				</Alert>
@@ -88,13 +110,23 @@
 				<Checkbox bind:checked={ack} label={t('saves.migrate.ack')} />
 			{/if}
 			<Alert kind="info" compact>{t('saves.migrate.backup')}</Alert>
-			<Toggle bind:checked={keepRunning} label={t('saves.migrate.keepRunning')} description={t('saves.migrate.keepRunningHint')} />
+			{#if !mode.live}
+				<Toggle bind:checked={keepRunning} label={t('saves.migrate.keepRunning')} description={t('saves.migrate.keepRunningHint')} />
+			{/if}
 		</div>
 	{/if}
 	{#snippet footer()}
 		<Button variant="ghost" onclick={() => (open = false)}>{t('common.actions.cancel')}</Button>
-		<Button variant="primary" icon={CircleArrowUp} loading={running} disabled={busy || isRunning || (lost.length > 0 && !ack)} onclick={migrate}>
+		<Button variant="primary" icon={CircleArrowUp} loading={running} disabled={busy || isRunning || planLoading || !!planError || (lost.length > 0 && !ack)} onclick={migrate}>
 			{t('saves.migrate.confirm', { branch: target })}
 		</Button>
 	{/snippet}
 </Modal>
+
+<style>
+	.center {
+		display: flex;
+		justify-content: center;
+		padding: var(--sp-6);
+	}
+</style>

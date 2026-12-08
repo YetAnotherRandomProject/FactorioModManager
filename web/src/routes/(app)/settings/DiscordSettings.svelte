@@ -3,6 +3,7 @@
 	événements notifiés, bouton de test et aperçu des messages dans la langue choisie.
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import { Bell, Check, Lock, MessageSquare, Pencil, Send, Trash2, Webhook, X } from '@lucide/svelte';
 	import { clock } from '#lib/clock.svelte.ts';
 	import { formatRelative, t, type Locale } from '#lib/i18n/index.ts';
@@ -127,7 +128,9 @@
 	/* ---- Aperçu ---- */
 
 	let sample = $state<DiscordEvent>('start');
-	const sampleOptions = $derived(DISCORD_EVENTS.map((e) => ({ value: e, label: t(`${P}.events.${e}.label`) })));
+	/** Événements que fmm-server envoie (mises à jour et mods disparus : pas encore). */
+	const shownEvents = $derived(mode.live ? DISCORD_EVENTS.filter((e) => e !== 'updates' && e !== 'mod_vanished') : DISCORD_EVENTS);
+	const sampleOptions = $derived(shownEvents.map((e) => ({ value: e, label: t(`${P}.events.${e}.label`) })));
 	const values = $derived({
 		server: settings.data.game.name,
 		save: server.activeSave?.name ?? '—',
@@ -248,7 +251,7 @@
 		<div class="stack">
 			<Panel title={t(`${P}.events.title`)} icon={Bell} subtitle={t(`${P}.events.subtitle`)}>
 				<div class="events">
-					{#each DISCORD_EVENTS as event (event)}
+					{#each shownEvents as event (event)}
 						<Checkbox
 							bind:checked={events[event]}
 							label={t(`${P}.events.${event}.label`)}

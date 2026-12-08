@@ -66,7 +66,8 @@ pub struct Game {
 
 const HISTORY: usize = 2000;
 /// Délai accordé à la sauvegarde de fin avant SIGKILL.
-const STOP_TIMEOUT: Duration = Duration::from_secs(180);
+/// Dates des relances automatiques récentes (pour limiter les boucles de plantage).
+static AUTO_RESTARTS: Mutex<Vec<u64>> = Mutex::new(Vec::new());
 
 pub struct Launch {
     pub exe: PathBuf,
@@ -166,6 +167,24 @@ fn classify(line: &str) -> &'static str {
     }
 }
 
+/// Met à jour l'historique d'un joueur à son arrivée ou à son départ.
+fn player_seen(app: &App, name: &str, joined: bool) {
+    let t = now();
+    let _ = app.update(|db| {
+        let p = db.players.entry(name.to_string()).or_default();
+        if p.first_seen == 0 {
+            p.first_seen = t;
+        }
+        p.last_seen = t;
+        if joined {
+            p.sessions += 1;
+            p.joined_at = Some(t);
+        } else if let Some(j) = p.joined_at.take() {
+            p.playtime += t.saturating_sub(j);
+        }
+    });
+}
+
 /// « 2026-12-07 10:00:00 [JOIN] Alice joined the game » -> Alice
 fn player_after(line: &str, tag: &str) -> Option<String> {
     let rest = line.split(tag).nth(1)?.trim();
@@ -198,6 +217,10 @@ pub async fn start(app: &App, l: Launch) -> Result<()> {
         .arg(format!("127.0.0.1:{port}"))
         .arg("--rcon-password")
         .arg(&password)
+        .arg("--server-adminlist")
+        .arg(l.run_dir.join("server-adminlist.json"))
+        .arg("--server-banlist")
+        .arg(l.run_dir.join("server-banlist.json"))
         .current_dir(&l.run_dir)
         .env_clear()
         .env("HOME", &l.run_dir)
@@ -211,6 +234,10 @@ pub async fn start(app: &App, l: Launch) -> Result<()> {
             libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGINT);
             Ok(())
         });
+    }
+    // Factorio refuse --server-whitelist sans --use-server-whitelist.
+    if app.db().lists.whitelist_enabled {
+        cmd.arg("--use-server-whitelist").arg("--server-whitelist").arg(l.run_dir.join("server-whitelist.json"));
     }
     let mut child = cmd.spawn().with_context(|| format!("lancement de {}", l.exe.display()))?;
     let generation = {
@@ -231,9 +258,30 @@ pub async fn start(app: &App, l: Launch) -> Result<()> {
             let mut lines = BufReader::new(out).lines();
             while let Ok(Some(line)) = lines.next_line().await {
                 let kind = classify(&line);
+                if kind == "join"
+                    && let Some(p) = player_after(&line, "[JOIN]")
                 {
+                    player_seen(&app, &p, true);
+                }
+                if kind == "leave"
+                    && let Some(p) = player_after(&line, "[LEAVE]")
+                {
+                    player_seen(&app, &p, false);
+                }
+                if kind == "join"
+                    && let Some(p) = player_after(&line, "[JOIN]")
+                {
+                    crate::notify::send(&app, "players", &[("detail", &format!("{p} ➜"))]);
+                }
+                if kind == "leave"
+                    && let Some(p) = player_after(&line, "[LEAVE]")
+                {
+                    crate::notify::send(&app, "players", &[("detail", &format!("{p} ⬅"))]);
+                }
+                let started = {
                     let mut st = app.game.state.lock().unwrap();
-                    if line.contains("Starting RCON interface") && st.status == Status::Starting {
+                    let started = line.contains("Starting RCON interface") && st.status == Status::Starting;
+                    if started {
                         st.status = Status::Running;
                     }
                     if kind == "join"
@@ -247,6 +295,10 @@ pub async fn start(app: &App, l: Launch) -> Result<()> {
                     {
                         st.players.retain(|x| *x != p);
                     }
+                    started.then(|| (st.save_id.clone().unwrap_or_default(), st.version.clone().unwrap_or_default()))
+                };
+                if let Some((id, version)) = started {
+                    crate::notify::send(&app, "start", &[("save", &crate::notify::save_name(&app, &id)), ("version", &version)]);
                 }
                 app.game.push(kind, line);
             }
@@ -265,14 +317,17 @@ pub async fn start(app: &App, l: Launch) -> Result<()> {
     let save_id = l.save_id.clone();
     tokio::spawn(async move {
         let status = child.wait().await;
+        let ok = matches!(&status, Ok(s) if s.success());
         let msg = match status {
             Ok(s) if s.success() => "Serveur arrêté (code 0)".to_string(),
             Ok(s) => format!("Serveur arrêté : {s}"),
             Err(e) => format!("Serveur arrêté : {e}"),
         };
+        let mut crashed = false;
         {
             let mut st = app2.game.state.lock().unwrap();
             if st.generation == generation {
+                crashed = st.status == Status::Running && !ok;
                 st.status = Status::Stopped;
                 st.pid = None;
                 st.rcon = None;
@@ -285,8 +340,46 @@ pub async fn start(app: &App, l: Launch) -> Result<()> {
             if let Some(s) = db.saves.iter_mut().find(|s| s.id == save_id) {
                 s.last_played = Some(now());
             }
+            // Joueurs encore connectés à l'arrêt : clôt leur session.
+            for p in db.players.values_mut() {
+                if let Some(j) = p.joined_at.take() {
+                    p.playtime += now().saturating_sub(j);
+                    p.last_seen = now();
+                }
+            }
         });
-        app2.game.push("manager", msg);
+        app2.game.push("manager", msg.clone());
+        let name = crate::notify::save_name(&app2, &save_id);
+        if !crashed {
+            crate::notify::send(&app2, "stop", &[("save", &name)]);
+            return;
+        }
+        crate::notify::send(&app2, "crash", &[("save", &name), ("detail", &msg)]);
+        let sd = app2.db().settings.shutdown.clone();
+        if !sd.auto_restart {
+            return;
+        }
+        let allowed = {
+            let mut recent = AUTO_RESTARTS.lock().unwrap();
+            let since = now().saturating_sub(sd.auto_restart_window_min as u64 * 60);
+            recent.retain(|t| *t >= since);
+            let ok = (recent.len() as u32) < sd.auto_restart_max;
+            if ok {
+                recent.push(now());
+            }
+            ok
+        };
+        if !allowed {
+            app2.game.push("error", "Trop de plantages rapprochés : pas de relance automatique");
+            return;
+        }
+        app2.game.push("manager", "Relance automatique après le plantage");
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        if app2.game.state().status == Status::Stopped
+            && let Err(e) = crate::api::launch(&app2, save_id)
+        {
+            app2.game.push("error", format!("Relance impossible : {}", e.1));
+        }
     });
     Ok(())
 }
@@ -310,7 +403,8 @@ pub fn stop(app: &App) -> Result<()> {
     }
     let app = app.clone();
     tokio::spawn(async move {
-        tokio::time::sleep(STOP_TIMEOUT).await;
+        let timeout = app.db().settings.shutdown.stop_timeout_s.clamp(10, 3600) as u64;
+        tokio::time::sleep(Duration::from_secs(timeout)).await;
         let still = {
             let st = app.game.state.lock().unwrap();
             st.generation == generation && st.pid == Some(pid)

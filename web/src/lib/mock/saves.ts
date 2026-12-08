@@ -394,29 +394,40 @@ export interface ClosureIssue {
 /** Contrôle `modpack::issues` simplifié : DLC requis ou incompatibles avec ceux de la save. */
 export function dlcIssues(modNames: string[], builtins: Record<BuiltinMod, boolean>): ClosureIssue[] {
 	const issues: ClosureIssue[] = [];
+	const seen = new Set<string>();
 	for (const name of modNames) {
-		const deps = MOD_FILES.find((m) => m.name === name)?.dependencies ?? [];
-		for (const dep of deps) {
-			const conflict = dep.startsWith('!');
-			const target = dep.replace(/^[!?~()\s]+/, '').split(/\s/)[0] as BuiltinMod;
-			if (!BUILTIN_MODS.includes(target)) continue;
-			if (conflict && builtins[target]) issues.push({ mod: name, kind: 'conflicts', dlc: target });
-			if (!conflict && !builtins[target]) issues.push({ mod: name, kind: 'requires', dlc: target });
+		for (const dep of parseDeps(name)) {
+			const target = dep.target as BuiltinMod;
+			if (!BUILTIN_MODS.includes(target) || seen.has(name + '|' + target)) continue;
+			if (dep.kind === 'conflict' && builtins[target]) issues.push({ mod: name, kind: 'conflicts', dlc: target });
+			else if (dep.kind === 'required' && !builtins[target]) issues.push({ mod: name, kind: 'requires', dlc: target });
+			else continue;
+			seen.add(name + '|' + target);
 		}
 	}
 	return issues;
 }
 
-/** Dépendances d'un mod vers d'autres mods (hors DLC), pour la vérification de closure. */
-export function modDependencies(name: string): { target: string; constraint: string }[] {
+/** Dépendances d'info.json : `! x` conflit, `? x` / `(?) x` optionnelle, `~ x` requise sans ordre. */
+function parseDeps(name: string): { kind: 'required' | 'optional' | 'conflict'; target: string; constraint: string }[] {
 	const deps = MOD_FILES.find((m) => m.name === name)?.dependencies ?? [];
-	return deps
-		.filter((d) => !d.startsWith('!') && !d.startsWith('?'))
-		.map((d) => {
-			const [target, ...rest] = d.split(/\s+/);
-			return { target, constraint: rest.join(' ') };
-		})
-		.filter((d) => !BUILTIN_MODS.includes(d.target as BuiltinMod));
+	return deps.flatMap((raw) => {
+		const m = /^\s*(\(\?\)|\?|!|~|\+)?\s*([^<>=\s]+(?:\s+[^<>=\s]+)*?)\s*((?:[<>]=?|=)\s*\S+)?\s*$/.exec(raw);
+		if (!m) return [];
+		const prefix = m[1] ?? '';
+		const kind = prefix === '!' ? 'conflict' : prefix === '?' || prefix === '(?)' || prefix === '+' ? 'optional' : 'required';
+		return [{ kind, target: m[2], constraint: m[3] ?? '' }];
+	});
+}
+
+/** Dépendances requises d'un mod vers d'autres mods (hors jeu de base et DLC), sans doublon. */
+export function modDependencies(name: string): { target: string; constraint: string }[] {
+	const out = new Map<string, { target: string; constraint: string }>();
+	for (const d of parseDeps(name)) {
+		if (d.kind !== 'required' || d.target === 'base' || BUILTIN_MODS.includes(d.target as BuiltinMod)) continue;
+		if (!out.has(d.target)) out.set(d.target, { target: d.target, constraint: d.constraint });
+	}
+	return [...out.values()];
 }
 
 /* ------------------------------------------------------------------ Migration */

@@ -3,6 +3,7 @@
 	mises à jour proposées. Création, import .fmpack, partage, duplication, suppression.
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import { Boxes, Copy, Download, Eye, FileUp, Plus, Search, Share2, Snowflake, Trash } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
 	import { clock } from '#lib/clock.svelte.ts';
@@ -69,6 +70,12 @@
 
 	function menuFor(pack: Pack): MenuItem[] {
 		const used = packs.savesOf(pack.id).length > 0;
+		// Serveur réel : un modpack par save (ni partage, ni copie, ni suppression).
+		if (mode.live)
+			return [
+				{ label: t('common.actions.open'), icon: Eye, href: `/modpacks/${pack.id}` },
+				{ label: tm('actions.export'), icon: Download, href: `/modpacks/${pack.id}?tab=export` }
+			];
 		return [
 			{ label: t('common.actions.open'), icon: Eye, href: `/modpacks/${pack.id}` },
 			{ label: tm('actions.export'), icon: Download, href: `/modpacks/${pack.id}?tab=export` },
@@ -176,7 +183,7 @@
 <div class="stack">
 	<PageHeader title={tm('list.title')} description={tm('list.description')} icon={Boxes}>
 		{#snippet actions()}
-			{#if canEdit}
+			{#if canEdit && !mode.live}
 				<Button icon={FileUp} onclick={() => (importOpen = true)}>{tm('actions.import')}</Button>
 				<Button variant="primary" icon={Plus} onclick={openCreate}>{tm('actions.create')}</Button>
 			{/if}
@@ -200,7 +207,7 @@
 				{#snippet empty()}
 					{#if rows.length === 0}
 						<EmptyState icon={Boxes} title={tm('list.emptyTitle')} description={tm('list.emptyText')}>
-							{#if canEdit}<Button variant="primary" icon={Plus} onclick={openCreate}>{tm('actions.create')}</Button>{/if}
+							{#if canEdit && !mode.live}<Button variant="primary" icon={Plus} onclick={openCreate}>{tm('actions.create')}</Button>{/if}
 						</EmptyState>
 					{:else}
 						<EmptyState compact icon={Search} title={tm('list.noMatch')}>

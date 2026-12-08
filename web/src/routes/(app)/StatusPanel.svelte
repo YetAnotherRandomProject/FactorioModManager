@@ -1,5 +1,6 @@
 <!-- Tableau de bord : état de l'instance et pilotage (démarrer, arrêter, redémarrer, sauvegarder). -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import { Bug, Play, RotateCw, Save as SaveIcon, Server, Share2, Square } from '@lucide/svelte';
 	import { formatDate, formatDuration, t } from '#lib/i18n/index.ts';
 	import ServerControlDialog from '#lib/layout/ServerControlDialog.svelte';
@@ -122,11 +123,13 @@
 					{t('dashboard.control.stop')}
 				</Button>
 			{/if}
-			<Menu
-				ariaLabel={t('common.actions.more')}
-				size="md"
-				items={[{ label: t('dashboard.control.simulateCrash'), icon: Bug, danger: true, disabled: server.state !== 'running', onclick: () => server.simulateCrash() }]}
-			/>
+			{#if !mode.live}
+				<Menu
+					ariaLabel={t('common.actions.more')}
+					size="md"
+					items={[{ label: t('dashboard.control.simulateCrash'), icon: Bug, danger: true, disabled: server.state !== 'running', onclick: () => server.simulateCrash() }]}
+				/>
+			{/if}
 		{/if}
 	{/snippet}
 

@@ -8,6 +8,7 @@
 	import { untrack } from 'svelte';
 	import { CalendarClock, Play, Save as SaveIcon, Settings } from '@lucide/svelte';
 	import { clock } from '#lib/clock.svelte.ts';
+	import { mode } from '#lib/api/mode.ts';
 	import { formatDate, formatRelative, t } from '#lib/i18n/index.ts';
 	import { SERVER } from '#lib/mock/core.ts';
 	import { server } from '#lib/mock/instance.svelte.ts';
@@ -32,8 +33,12 @@
 	let saving = $state(false);
 	let running = $state(false);
 
+	// Le store recrée l'objet à chaque rafraîchissement : ne recopier que si le contenu change,
+	// sinon les modifications en cours seraient effacées.
+	const storedKey = $derived(JSON.stringify($state.snapshot(stored)));
 	$effect(() => {
-		draft = structuredClone($state.snapshot(saves.scheduleOf(save.id)));
+		void storedKey;
+		draft = untrack(() => structuredClone($state.snapshot(saves.scheduleOf(save.id))));
 	});
 
 	const defaults = $derived(saves.scheduleDefaults);
@@ -75,8 +80,9 @@
 		if (hoursMissing) return;
 		saving = true;
 		await latency(300, 600);
-		const removed = saves.setSchedule(save.id, $state.snapshot(draft));
+		const removed = await saves.setSchedule(save.id, $state.snapshot(draft));
 		saving = false;
+		if (removed < 0) return;
 		toast.success(t('saves.files.schedule.saved', { save: save.name }), removed ? { title: t('saves.files.schedule.pruned', { count: removed }) } : undefined);
 	}
 
@@ -117,6 +123,7 @@
 			</div>
 		</div>
 
+		{#if !mode.live}
 		<Toggle
 			checked={draft.useDefaults}
 			disabled={!canManage}
@@ -124,6 +131,7 @@
 			description={t('saves.files.schedule.useDefaultsHint', { rules: summary(defaults) })}
 			onchange={setUseDefaults}
 		/>
+		{/if}
 
 		<div class="form" class:muted-form={draft.useDefaults}>
 			<span class="label">{t('saves.files.schedule.enabled')}</span>
@@ -186,7 +194,7 @@
 					{#if hoursMissing}
 						<p class="error">{t('saves.files.schedule.hoursRequired')}</p>
 					{:else}
-						<p class="hint">{t('saves.files.schedule.hoursHint', { tz: SERVER.timezone })}</p>
+						<p class="hint">{t('saves.files.schedule.hoursHint', { tz: mode.live ? Intl.DateTimeFormat().resolvedOptions().timeZone : SERVER.timezone })}</p>
 					{/if}
 				</div>
 			{/if}
@@ -207,6 +215,7 @@
 			<span></span>
 			<p class="hint">{t('saves.files.schedule.keepHint')}</p>
 
+			{#if !mode.live}
 			<span class="label">{t('saves.files.schedule.onlyWhenRunning')}</span>
 			<div class="control">
 				<Toggle
@@ -217,6 +226,7 @@
 					onchange={(v) => (draft.onlyWhenRunning = v)}
 				/>
 			</div>
+			{/if}
 		</div>
 
 		{#if prunable && dirty}
@@ -228,7 +238,9 @@
 	</div>
 
 	{#snippet footer()}
-		<Button variant="ghost" size="sm" icon={Settings} href="/settings?tab=saving">{t('saves.files.schedule.editDefaults')}</Button>
+		{#if !mode.live}
+			<Button variant="ghost" size="sm" icon={Settings} href="/settings?tab=saving">{t('saves.files.schedule.editDefaults')}</Button>
+		{/if}
 		<span class="spacer"></span>
 		{#if canManage}
 			<Button variant="ghost" size="sm" disabled={!dirty || saving} onclick={() => (draft = structuredClone($state.snapshot(stored)))}>

@@ -1,5 +1,6 @@
 <!-- Écran 1b : setup initial avec jeton à usage unique (PLAN.md §4.1, « Démarrage initial »). -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import { goto } from '$app/navigation';
 	import { KeyRound, ShieldCheck, Ticket, User } from '@lucide/svelte';
 	import { t } from '#lib/i18n/index.ts';
@@ -71,13 +72,13 @@
 				<h4>{t('auth.setup.whereTitle')}</h4>
 				<div class="stack small">
 					<span class="muted">{t('auth.setup.whereDocker')}</span>
-					<CodeBlock code={"docker logs fmm-server 2>&1 | grep 'setup token'"} />
+					<CodeBlock code={'docker exec fmm cat /data/setup-token.txt'} />
 					<span class="muted">{t('auth.setup.whereSystemd')}</span>
-					<CodeBlock code={"journalctl -u fmm-server | grep 'setup token'"} />
-					<span class="muted">{t('auth.setup.whereCli')}</span>
-					<CodeBlock code={`fmm-server admin create --role owner ${username.trim() || 'admin'}`} />
+					<CodeBlock code={"journalctl -u fmm-server | grep 'jeton de setup'"} />
 				</div>
-				<Alert kind="info" compact>{t('auth.setup.demoToken', { token: SETUP_TOKEN })}</Alert>
+				{#if !mode.live}
+					<Alert kind="info" compact>{t('auth.setup.demoToken', { token: SETUP_TOKEN })}</Alert>
+				{/if}
 			</section>
 
 			<form class="stack" onsubmit={submit} novalidate>
@@ -88,7 +89,7 @@
 					icon={Ticket}
 					mono
 					autocomplete="off"
-					placeholder="FMM-XXXX-XXXX-XXXX"
+					placeholder="0123456789abcdef01234567"
 					hint={t('auth.setup.tokenHint')}
 					error={submitted ? errors.token : null}
 					required

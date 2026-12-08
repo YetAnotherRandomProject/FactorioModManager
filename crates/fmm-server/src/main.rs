@@ -9,11 +9,17 @@ mod api;
 #[cfg(unix)]
 mod auth;
 #[cfg(unix)]
+mod backups;
+#[cfg(unix)]
+mod extra;
+#[cfg(unix)]
 mod game;
 #[cfg(unix)]
 mod headless;
 #[cfg(unix)]
 mod jobs;
+#[cfg(unix)]
+mod notify;
 #[cfg(unix)]
 mod rcon;
 #[cfg(unix)]
@@ -31,6 +37,7 @@ async fn main() -> anyhow::Result<()> {
         .init();
     fmm_core::set_logger(|m| tracing::info!("{m}"));
     let app = state::load(state::Config::from_env())?;
+    backups::spawn_scheduler(app.clone());
     api::serve(app).await
 }
 

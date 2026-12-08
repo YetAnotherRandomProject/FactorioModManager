@@ -4,6 +4,7 @@
 	pack de la même branche (PLAN.md §2.2).
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import { Link, Package, Scissors } from '@lucide/svelte';
 	import { formatRelative, t } from '#lib/i18n/index.ts';
 	import { clock } from '#lib/clock.svelte.ts';
@@ -104,7 +105,7 @@
 			{#if pack.kind === 'shared' && others.length}
 				<Alert kind="info" compact>{t('saves.pack.sharedWarn', { count: others.length })}</Alert>
 			{/if}
-			{#if canManage}
+			{#if canManage && !mode.live}
 				<div class="row">
 					{#if pack.kind === 'shared'}
 						<Button size="sm" icon={Scissors} onclick={() => (detachOpen = true)}>{t('saves.actions.detach')}</Button>

@@ -4,6 +4,7 @@
 	et appliquée seulement après validation, avec une copie `pre_mods`.
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import { Download, FileCog, Trash2, Wand } from '@lucide/svelte';
 	import { clock } from '#lib/clock.svelte.ts';
 	import { formatBytes, formatRelative, shortHash, t } from '#lib/i18n/index.ts';
@@ -65,10 +66,14 @@
 		if (!file) return;
 		const had = !!save.settingsSha1;
 		saves.uploadModSettings(save.id, file, 'upload');
-		toast.success(t('saves.settings.uploaded', { file: file.name }), { title: had ? t('saves.settings.backupMade') : undefined });
+		toast.success(t('saves.settings.uploaded', { file: file.name }), { title: had && !mode.live ? t('saves.settings.backupMade') : undefined });
 	}
 
 	async function download() {
+		if (mode.live) {
+			window.location.href = `/api/saves/${save.id}/mod-settings`;
+			return;
+		}
 		await latency(200, 400);
 		toast.info(t('saves.settings.downloadStarted', { file: `${save.slug}-mod-settings.dat` }));
 	}
@@ -76,7 +81,7 @@
 	async function remove() {
 		await latency(300, 600);
 		saves.deleteModSettings(save.id);
-		toast.success(t('saves.settings.deleted'), { title: t('saves.settings.backupMade') });
+		toast.success(t('saves.settings.deleted'), mode.live ? undefined : { title: t('saves.settings.backupMade') });
 	}
 
 	async function propose() {
@@ -108,7 +113,7 @@
 			<KeyValue {items} columns={1} labelWidth="35%" />
 		{:else if save.settingsSha1}
 			<p class="mono">{shortHash(save.settingsSha1, 12)}</p>
-		{:else}
+		{:else if !mode.live}
 			<Alert kind="warn" title={t('saves.settings.noneTitle')}>{t('saves.settings.noneText')}</Alert>
 		{/if}
 
@@ -119,25 +124,35 @@
 		{#if canManage}
 			<FileDrop accept=".dat" maxSize={MAX_SETTINGS_BYTES} compact icon={FileCog} title={save.settingsSha1 ? t('saves.settings.replace') : t('saves.settings.drop')} onfiles={upload} />
 			<div class="row">
-				<Button size="sm" icon={Wand} loading={proposing} disabled={settings.length === 0} onclick={propose}>{t('saves.settings.propose')}</Button>
+				{#if !mode.live}
+					<Button size="sm" icon={Wand} loading={proposing} disabled={settings.length === 0} onclick={propose}>{t('saves.settings.propose')}</Button>
+				{/if}
 				{#if save.settingsSha1}
 					<Button size="sm" icon={Download} onclick={download}>{t('common.actions.download')}</Button>
 					<span class="spacer"></span>
-					<Button size="sm" variant="danger" icon={Trash2} onclick={() => (deleteOpen = true)}>{t('common.actions.delete')}</Button>
+					{#if !mode.live || meta?.source === 'upload'}
+						<Button size="sm" variant="danger" icon={Trash2} onclick={() => (deleteOpen = true)}>{t('common.actions.delete')}</Button>
+					{/if}
 				{/if}
 			</div>
 		{:else if save.settingsSha1}
 			<div class="row"><Button size="sm" icon={Download} onclick={download}>{t('common.actions.download')}</Button></div>
 		{/if}
-		{#if settings.length === 0}
+		{#if mode.live}
+			<p class="dim small">{t('saves.settings.liveHint')}</p>
+		{:else if settings.length === 0}
 			<p class="dim small">{t('saves.settings.noStartup')}</p>
 		{/if}
 	</div>
 </Panel>
 
 <ConfirmDialog bind:open={deleteOpen} title={t('saves.settings.deleteTitle')} variant="danger" confirmLabel={t('common.actions.delete')} onconfirm={remove}>
-	<p>{t('saves.settings.deleteText')}</p>
-	<Alert kind="warn" compact>{t('saves.settings.noneText')}</Alert>
+	{#if mode.live}
+		<p>{t('saves.settings.liveDeleteText')}</p>
+	{:else}
+		<p>{t('saves.settings.deleteText')}</p>
+		<Alert kind="warn" compact>{t('saves.settings.noneText')}</Alert>
+	{/if}
 </ConfirmDialog>
 
 <Modal bind:open={proposalOpen} title={t('saves.settings.proposalTitle')} icon={Wand} size="lg">

@@ -12,6 +12,7 @@
 import { BYTES, MOD_FILES, PACKS, modFile } from './core.ts';
 import { RELEASES, branchOf, compareVersions, type Autoplace, type DraftMod, type MapGenForm, type MapSettingsForm } from './partie-headless-copies.ts';
 import type { BuiltinMod, Channel } from './types.ts';
+import { portalHooks } from './modpacks-majs.ts';
 import { ago } from './util.ts';
 
 const { MiB } = BYTES;
@@ -30,21 +31,29 @@ export interface GameRelease {
 }
 
 /** Toutes les versions publiées, de la plus récente à la plus ancienne (même catalogue que l'écran Headless). */
-export const GAME_RELEASES: readonly GameRelease[] = RELEASES.map((r) => ({
-	version: r.version,
-	branch: r.branch,
-	channel: r.channel,
-	sha256Known: r.sha256Known,
-	archiveSize: r.archiveSize,
-	releasedAt: r.releasedAt
-})).sort((a, b) => compareVersions(b.version, a.version));
+export const GAME_RELEASES: GameRelease[] = [];
 
 export function gameRelease(version: string): GameRelease | undefined {
 	return GAME_RELEASES.find((r) => r.version === version);
 }
 
 /** Branches publiées, de la plus récente à la plus ancienne. */
-export const GAME_BRANCHES: readonly string[] = [...new Set(GAME_RELEASES.map((r) => r.branch))];
+export const GAME_BRANCHES: string[] = [];
+
+/** Recopie le catalogue `RELEASES` (rappelé quand le serveur réel l'a rempli). */
+export function refreshGameReleases(): void {
+	const list = RELEASES.map((r) => ({
+		version: r.version,
+		branch: r.branch,
+		channel: r.channel,
+		sha256Known: r.sha256Known,
+		archiveSize: r.archiveSize,
+		releasedAt: r.releasedAt
+	})).sort((a, b) => compareVersions(b.version, a.version));
+	GAME_RELEASES.splice(0, GAME_RELEASES.length, ...list);
+	GAME_BRANCHES.splice(0, GAME_BRANCHES.length, ...new Set(list.map((r) => r.branch)));
+}
+refreshGameReleases();
 
 /** Une branche n'a-t-elle que des versions expérimentales ? */
 export function branchIsExperimental(branch: string): boolean {
@@ -127,7 +136,7 @@ function pm(name: string, downloads: number, releases: R[], meta?: { title: stri
  * Index simulé du portail (mods.factorio.com). Les versions du dépôt y figurent, sauf mods
  * patchés, envoyés hors portail ou retirés ; certaines versions du portail sont plus récentes.
  */
-export const PORTAL_MODS: readonly PortalMod[] = [
+export const PORTAL_MODS: PortalMod[] = [
 	pm('flib', 2_910_000, [['0.12.9', '1.1', 700], ['0.15.0', '2.0', 300], ['0.16.1', '2.0', 40], ['0.16.2', '2.0', 12], ['0.16.3', '2.0', 2]]),
 	pm('RateCalculator', 1_480_000, [['3.2.7', '1.1', 650, ['flib >= 0.12.0']], ['3.3.2', '2.0', 60], ['3.3.4', '2.0', 9], ['3.3.5', '2.0', 1]]),
 	pm('even-distribution', 2_130_000, [['1.0.10', '1.1', 800], ['2.0.4', '2.0', 70]]),
@@ -186,6 +195,8 @@ export const PORTAL_MODS: readonly PortalMod[] = [
 ];
 
 export function portalMod(name: string): PortalMod | undefined {
+	portalHooks.track?.();
+	portalHooks.versions?.(name);
 	return PORTAL_MODS.find((m) => m.name === name);
 }
 
@@ -261,10 +272,10 @@ export interface ParsedDep {
 }
 
 export function parseDep(dep: string): ParsedDep | undefined {
-	const m = dep.trim().match(/^(\(\?\)|\?|!|~)?\s*([^<>=\s][^<>=]*?)\s*(?:(<=|>=|<|>|=)\s*(\S+))?$/);
+	const m = dep.trim().match(/^(\(\?\)|\?|!|~|\+)?\s*([^<>=\s][^<>=]*?)\s*(?:(<=|>=|<|>|=)\s*(\S+))?$/);
 	if (!m) return undefined;
 	const prefix = m[1];
-	const kind = prefix === '?' ? 'optional' : prefix === '(?)' ? 'hidden' : prefix === '!' ? 'conflict' : prefix === '~' ? 'no_order' : 'required';
+	const kind = prefix === '?' || prefix === '+' ? 'optional' : prefix === '(?)' ? 'hidden' : prefix === '!' ? 'conflict' : prefix === '~' ? 'no_order' : 'required';
 	return { kind, name: m[2].trim(), op: m[3], version: m[4] };
 }
 
@@ -341,9 +352,11 @@ export function searchRepo(query: string): SearchHit[] {
 }
 
 /** Recherche sur le portail (simulée : `GET /api/mods?namelist=…` côté serveur). */
-export function searchPortal(query: string): SearchHit[] {
+export function searchPortal(query: string, branch = '2.0'): SearchHit[] {
 	const q = query.trim().toLowerCase();
 	if (!q) return [];
+	portalHooks.track?.();
+	portalHooks.search?.(query, branch);
 	return PORTAL_MODS.filter((m) => `${m.name} ${m.title} ${m.author} ${m.summary}`.toLowerCase().includes(q))
 		.map((m) => ({ name: m.name, title: m.title, author: m.author, summary: m.summary, downloads: m.downloads, inRepo: false, onPortal: true }))
 		.sort((a, b) => score(a, q) - score(b, q) || (b.downloads ?? 0) - (a.downloads ?? 0));

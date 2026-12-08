@@ -39,6 +39,7 @@ import {
 	sha1For,
 	slugify,
 	type License,
+	type MigrationLine,
 	type OverrideValue,
 	type SafetyReason,
 	type SaveFile,
@@ -148,6 +149,9 @@ class SavesStore {
 			SAVES.filter((s) => s.settingsSha1).map((s) => [s.id, { size: 3.4 * KiB, at: s.createdAt, source: 'upload', by: 'theo' }])
 		)
 	);
+	/** Écarts de mods du fichier en attente de remplacement (mode réel : calculés par le serveur). */
+	replacePreview = $state<{ name: string; from: string | null; to: string | null }[] | null>(null);
+
 	/** Save dont l'assistant d'analyse est ouvert dans une fenêtre (écran liste). */
 	wizardFor = $state<string | null>(null);
 
@@ -705,7 +709,12 @@ class SavesStore {
 	/* ---------------------------------------------------------- sauvegardes */
 
 	/** Sauvegarde de sécurité faite automatiquement avant une opération risquée. */
-	addSafety(saveId: string, reason: SafetyReason): SaveFile | undefined {
+	/** Aperçu de migration (mode réel : versions publiées sur le portail pour la branche). */
+	async migrationPlanFor(saveId: string, _target: Branch): Promise<MigrationLine[]> {
+		return migrationPlan(this.pack(this.get(saveId)?.packId));
+	}
+
+	addSafety(saveId: string, reason: SafetyReason): SaveFile | undefined | Promise<SaveFile | null> {
 		const save = this.get(saveId);
 		if (!save) return undefined;
 		const now = Date.now();
@@ -803,7 +812,7 @@ class SavesStore {
 	}
 
 	/** Enregistre la planification d'une save ; renvoie le nombre de sauvegardes retirées par la rotation. */
-	setSchedule(saveId: string, schedule: SaveSchedule): number {
+	setSchedule(saveId: string, schedule: SaveSchedule): number | Promise<number> {
 		const save = this.get(saveId);
 		if (!save) return 0;
 		this.schedules[saveId] = { ...schedule, hours: [...schedule.hours].sort((a, b) => a - b) };

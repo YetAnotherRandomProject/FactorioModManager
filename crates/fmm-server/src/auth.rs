@@ -42,15 +42,27 @@ pub fn check_password_strength(p: &str) -> Result<()> {
 }
 
 /// Ouvre une session et renvoie l'en-tête Set-Cookie.
+/// Clé d'une session dans l'état : le jeton n'est jamais enregistré en clair.
+fn session_key(token: &str) -> String {
+    use sha2::Digest;
+    hex::encode(sha2::Sha256::digest(token.as_bytes()))
+}
+
+const SESSION_TTL: u64 = 30 * 24 * 3600;
+
 pub fn open_session(app: &App, username: &str) -> String {
     let token = random_token(32);
-    app.sessions.lock().unwrap().insert(token.clone(), Session { username: username.to_string() });
+    let now = crate::state::now();
+    let _ = app.update(|db| {
+        db.sessions.retain(|_, s| s.created_at + SESSION_TTL > now);
+        db.sessions.insert(session_key(&token), Session { username: username.to_string(), created_at: now });
+    });
     format!("{COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000")
 }
 
 pub fn close_session(app: &App, headers: &HeaderMap) {
     if let Some(t) = session_token(headers) {
-        app.sessions.lock().unwrap().remove(&t);
+        let _ = app.update(|db| db.sessions.remove(&session_key(&t)));
     }
 }
 
@@ -72,8 +84,12 @@ fn session_token(headers: &HeaderMap) -> Option<String> {
 /// Compte connecté, s'il y en a un.
 pub fn current(app: &App, headers: &HeaderMap) -> Option<Account> {
     let token = session_token(headers)?;
-    let username = app.sessions.lock().unwrap().get(&token)?.username.clone();
-    app.db().accounts.iter().find(|a| a.username == username).cloned()
+    let db = app.db();
+    let s = db.sessions.get(&session_key(&token))?;
+    if s.created_at + SESSION_TTL < crate::state::now() {
+        return None;
+    }
+    db.accounts.iter().find(|a| a.username == s.username).cloned()
 }
 
 pub fn role_label(r: Role) -> &'static str {

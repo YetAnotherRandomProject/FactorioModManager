@@ -58,7 +58,7 @@
 			label={t('dashboard.tiles.players')}
 			icon={Users}
 			value={String(server.online.length)}
-			unit={t('dashboard.tiles.playersOf', { max: SERVER.maxPlayers })}
+			unit={t('dashboard.tiles.playersOf', { max: SERVER.maxPlayers || t('partie-headless-copies.newGame.server.unlimited') })}
 			trend={recent.map((p) => p.players)}
 			trendMin={0}
 			href="/players"

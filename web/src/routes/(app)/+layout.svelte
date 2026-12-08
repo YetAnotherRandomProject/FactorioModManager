@@ -6,14 +6,6 @@
 	import Sidebar from '#lib/layout/Sidebar.svelte';
 	import Topbar from '#lib/layout/Topbar.svelte';
 	import { session } from '#lib/mock/session.svelte.ts';
-	import { live } from '#lib/api/live.svelte.ts';
-	import { t } from '#lib/i18n/index.ts';
-
-	// Écrans alimentés par fmm-server ; les autres affichent encore les données de la maquette.
-	const WIRED = ['/', '/console', '/saves', '/tasks', '/headless', '/settings', '/accounts'];
-	const preview = $derived(
-		live.enabled && !WIRED.some((p) => (p === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(p)) && !page.url.pathname.startsWith('/saves/compare'))
-	);
 
 	let { children }: LayoutProps = $props();
 
@@ -38,9 +30,6 @@
 				<button class="scrim" aria-hidden="true" tabindex="-1" onclick={() => (navOpen = false)}></button>
 			{/if}
 			<main class="main">
-				{#if preview}
-					<p class="preview">{t('live.previewOnly')}</p>
-				{/if}
 				{@render children()}
 			</main>
 		</div>
@@ -74,14 +63,6 @@
 
 	.scrim {
 		display: none;
-	}
-
-	.preview {
-		margin-bottom: var(--sp-4) !important;
-		padding: var(--sp-2) var(--sp-3);
-		border: 1px solid var(--warn, #e39827);
-		color: var(--warn, #e39827);
-		font-size: 0.9em;
 	}
 
 	@media (max-width: 960px) {

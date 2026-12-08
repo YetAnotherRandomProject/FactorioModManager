@@ -347,6 +347,8 @@ export function joinLinks(publicUrl: string, gameHost: string, gamePort: number)
 		short: `fmm://join/${gameHost}${gamePort === 34197 ? '' : `:${gamePort}`}`,
 		page: `${url}/join`,
 		wellKnown: `http://${gameHost}:${gamePort}/.well-known/fmm-server.json`,
+		manifest: `${url}/api/public/modpack`,
+		game: `${gameHost}${gamePort === 34197 ? '' : `:${gamePort}`}`,
 		tag: `fmm=${url}`,
 		descriptionLine: `FMM: ${url}`
 	};

@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { CalendarClock, Hourglass, RotateCw, Timer, Wrench } from '@lucide/svelte';
 	import { formatDuration, t } from '#lib/i18n/index.ts';
+	import { mode } from '#lib/api/mode.ts';
 	import { audit } from '#lib/mock/audit.svelte.ts';
 	import { defaultStopMessage } from '#lib/mock/instance.svelte.ts';
 	import { apiErrorText, recommendedHostGrace, settingsApi, type ShutdownSettings } from '#lib/mock/parametres-comptes.ts';
@@ -38,7 +39,7 @@
 
 	/** Temps nécessaire côté manager : arrêt propre + marge. */
 	const needed = $derived(draft.stopTimeoutS + draft.hostMarginS);
-	const hostTooShort = $derived(draft.hostGraceS < needed);
+	const hostTooShort = $derived(!mode.live && draft.hostGraceS < needed);
 	const recommended = $derived(recommendedHostGrace(draft));
 	const fitTimeout = $derived(Math.max(10, draft.hostGraceS - draft.hostMarginS));
 
@@ -88,7 +89,7 @@
 
 	<Panel title={t(`${P}.stop.title`)} icon={Hourglass} subtitle={t(`${P}.stop.subtitle`)}>
 		{#snippet actions()}
-			{#if hostTooShort}
+			{#if mode.live}{''}{:else if hostTooShort}
 				<Badge status="error" dot>{t(`${P}.host.tooShortBadge`)}</Badge>
 			{:else}
 				<Badge status="ok" dot>{t(`${P}.host.okBadge`)}</Badge>
@@ -106,6 +107,7 @@
 					hint={t(`${P}.stop.timeoutHint`)}
 					disabled={!canManage}
 				/>
+				{#if !mode.live}
 				<NumberInput
 					label={t(`${P}.stop.margin`)}
 					bind:value={draft.hostMarginS}
@@ -121,7 +123,9 @@
 					readonly
 					hint={t(`${P}.host.sources.${draft.hostGraceSource}`)}
 				/>
+				{/if}
 			</div>
+			{#if !mode.live}
 
 			<div class="timeline" aria-hidden="true">
 				<div class="track">
@@ -156,6 +160,7 @@
 				</div>
 			{:else}
 				<p class="ok small">{t(`${P}.host.okText`, { host: String(draft.hostGraceS), needed: String(needed) })}</p>
+			{/if}
 			{/if}
 		</div>
 	</Panel>
@@ -223,6 +228,7 @@
 		</Panel>
 	</div>
 
+	{#if !mode.live}
 	<Panel title={t(`${P}.schedule.title`)} icon={CalendarClock}>
 		<div class="stack">
 			<div class="numbers">
@@ -245,6 +251,7 @@
 			</p>
 		</div>
 	</Panel>
+	{/if}
 
 	{#if canManage}
 		<SaveBar {dirty} {saving} blocked={!valid} note={dirty && !valid ? t('parametres-comptes.settings.saveBar.invalid') : undefined} onsave={save} onreset={reset} />

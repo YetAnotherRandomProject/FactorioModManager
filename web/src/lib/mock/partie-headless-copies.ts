@@ -244,8 +244,9 @@ export interface DraftMod extends PackMod {
 }
 
 function parseDlcDep(dep: string): { dlc: BuiltinMod; conflict: boolean } | undefined {
-	const m = dep.match(/^(!\s*)?(space-age|quality|elevated-rails)\b/);
-	return m ? { dlc: m[2] as BuiltinMod, conflict: !!m[1] } : undefined;
+	// `! quality-rocket-parts` vise un mod, pas le DLC `quality` : le nom doit être complet.
+	const m = dep.trim().match(/^(!|~)?\s*(space-age|quality|elevated-rails)\s*(?:[<>=].*)?$/);
+	return m ? { dlc: m[2] as BuiltinMod, conflict: m[1] === '!' } : undefined;
 }
 
 /**

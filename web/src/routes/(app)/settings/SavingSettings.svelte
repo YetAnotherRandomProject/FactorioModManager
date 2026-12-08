@@ -5,6 +5,7 @@
 	tout reste dans le dossier de la save concernée.
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import { CalendarClock, FileJson, FolderOpen, HardDriveDownload, Save as SaveIcon } from '@lucide/svelte';
 	import { formatBytes, formatDuration, t } from '#lib/i18n/index.ts';
 	import { audit } from '#lib/mock/audit.svelte.ts';
@@ -201,6 +202,7 @@
 					width="100%"
 					disabled={!canManage}
 				/>
+				{#if !mode.live}
 				<TextInput
 					label={t(`${P}.scheduled.from`)}
 					mono
@@ -221,7 +223,9 @@
 					hint={allDay ? t(`${P}.scheduled.allDayHint`) : undefined}
 					disabled={!canManage}
 				/>
+				{/if}
 			</div>
+			{#if !mode.live}
 
 			<Toggle
 				bind:checked={draft.scheduled.onlyIfActivity}
@@ -246,6 +250,7 @@
 					<p class="dim small">{t(`${P}.scheduled.slotsNone`)}</p>
 				{/if}
 			</div>
+			{/if}
 
 			<p class="dim small">{t(`${P}.scheduled.where`)}</p>
 			<div class="per-save">

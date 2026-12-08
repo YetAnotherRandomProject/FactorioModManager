@@ -153,7 +153,7 @@
 		const withBackup = preview.items.length > 0;
 		const options = { delayS: willStop ? delayS : 0, message: willStop ? message : '' };
 		open = false;
-		if (withBackup) saves.addSafety(target.id, 'pre_mods');
+		if (withBackup) await saves.addSafety(target.id, 'pre_mods');
 		if (sameSave) {
 			toast.info(t('saves.activate.starting', { save: target.name }));
 			if (await server.start()) {

@@ -24,6 +24,9 @@ pub struct Job {
     pub message: String,
     pub started_at: u64,
     pub finished_at: Option<u64>,
+    /// Objet de la tâche (id de save pour un téléchargement de mods).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub target: String,
 }
 
 #[derive(Default)]
@@ -36,6 +39,18 @@ const KEEP: usize = 50;
 
 impl Jobs {
     pub fn start(&self, kind: &str, title: impl Into<String>) -> u64 {
+        self.start_for(kind, title, "")
+    }
+
+    /// Démarre une tâche liée à un objet ; si la même tâche tourne déjà, renvoie son id.
+    pub fn start_once(&self, kind: &str, title: impl Into<String>, target: &str) -> (u64, bool) {
+        if let Some(j) = self.list.lock().unwrap().iter().find(|j| j.kind == kind && j.target == target && j.status == JobStatus::Running) {
+            return (j.id, false);
+        }
+        (self.start_for(kind, title, target), true)
+    }
+
+    fn start_for(&self, kind: &str, title: impl Into<String>, target: &str) -> u64 {
         let id = {
             let mut n = self.next.lock().unwrap();
             *n += 1;
@@ -51,6 +66,7 @@ impl Jobs {
             message: String::new(),
             started_at: now(),
             finished_at: None,
+            target: target.to_string(),
         });
         let excess = list.len().saturating_sub(KEEP);
         list.drain(..excess);

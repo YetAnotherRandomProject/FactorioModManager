@@ -80,7 +80,7 @@ export interface VersionOption {
 	file?: ModFile;
 }
 
-interface CatalogSeed {
+export interface CatalogSeed {
 	name: string;
 	version: string;
 	releasedAt: number;
@@ -101,7 +101,7 @@ export const PORTAL_ONLY_MODS: readonly Pick<ModFile, 'name' | 'title' | 'author
 ];
 
 /** Versions du portail qui ne sont pas (encore) dans le dépôt, ou plus anciennes. */
-const CATALOG: readonly CatalogSeed[] = [
+export const CATALOG: CatalogSeed[] = [
 	{ name: 'flib', version: '0.16.3', releasedAt: ago({ h: 20 }), size: 216 * KiB },
 	{ name: 'flib', version: '0.16.1', releasedAt: ago({ d: 31 }), size: 213 * KiB, changelog: [{ kind: 'fix', text: 'Fixed dictionary translations for locales with plural forms.' }] },
 	{ name: 'flib', version: '0.16.0', releasedAt: ago({ d: 58 }), size: 212 * KiB, changelog: [{ kind: 'feature', text: 'Added quality helpers.' }, { kind: 'change', text: 'Minimum Factorio version is now 2.0.' }] },
@@ -141,7 +141,7 @@ const CATALOG: readonly CatalogSeed[] = [
 ];
 
 /** Changelogs connus, par `name@version` (propositions de la nuit + catalogue). */
-const CHANGELOGS: ReadonlyMap<string, ChangelogLine[]> = (() => {
+export const CHANGELOGS: Map<string, ChangelogLine[]> = (() => {
 	const map = new Map<string, ChangelogLine[]>();
 	for (const seed of CATALOG) if (seed.changelog) map.set(`${seed.name}@${seed.version}`, seed.changelog);
 	for (const p of UPDATE_PROPOSALS) {
@@ -149,6 +149,12 @@ const CHANGELOGS: ReadonlyMap<string, ChangelogLine[]> = (() => {
 	}
 	return map;
 })();
+
+/**
+ * Branchement sur un vrai serveur : `track` lit un compteur réactif (les écrans se recalculent
+ * quand des données du portail arrivent), `search` et `versions` lancent les requêtes.
+ */
+export const portalHooks: { track?: () => void; search?: (query: string, branch: string) => void; versions?: (name: string) => void } = {};
 
 /** SHA1 du zip du portail pour une version (même formule que `core.ts`). */
 export function portalSha1(name: string, version: string): string {
@@ -162,6 +168,8 @@ export function modInfo(name: string): Pick<ModFile, 'name' | 'title' | 'author'
 
 /** Toutes les versions connues d'un mod, de la plus récente à la plus ancienne. */
 export function versionsOf(name: string, extraFiles: readonly ModFile[] = []): VersionOption[] {
+	portalHooks.track?.();
+	portalHooks.versions?.(name);
 	const out: VersionOption[] = [];
 	const files = [...MOD_FILES, ...extraFiles].filter((f) => f.name === name);
 	for (const file of files) {
@@ -258,6 +266,8 @@ export function searchMods(
 	query: string,
 	options: { branch: string; portal: boolean; exclude?: ReadonlySet<string>; extraFiles?: readonly ModFile[] }
 ): ModSearchResult[] {
+	portalHooks.track?.();
+	if (options.portal) portalHooks.search?.(query, options.branch);
 	const extra = options.extraFiles ?? [];
 	const q = query.trim().toLowerCase();
 	const names = new Set<string>([...MOD_FILES, ...extra].map((f) => f.name));

@@ -2,6 +2,8 @@
  * Actions de l'écran Tâches : droits, relance, annulation, tâches de démonstration et
  * liste « À traiter » (tâches ignorées, conservées le temps de la navigation).
  */
+import { mode } from '#lib/api/mode.ts';
+import { retryJob } from '#lib/api/live.svelte.ts';
 import { t } from '#lib/i18n/index.ts';
 import { DEMO_JOBS, jobErrorText, jobTrace, tm, type DemoJob } from '#lib/mock/console-taches-journal.ts';
 import { server } from '#lib/mock/instance.svelte.ts';
@@ -50,6 +52,12 @@ class TaskScreen {
 
 	retry(job: Job): void {
 		if (!this.canAct(job) || this.blockedByInstance(job)) return;
+		if (mode.live) {
+			this.dismissed = [...this.dismissed, job.id];
+			if (retryJob(job.id)) toast.success(tm('tasks.toast.retried', { job: this.label(job.kind) }));
+			else toast.error(t('common.errors.unknown'));
+			return;
+		}
 		const run = jobs.simulate(job.kind, {
 			target: job.target,
 			holdsInstance: job.holdsInstance,

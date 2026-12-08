@@ -4,6 +4,8 @@
 	recalculée sur le couple (pack, DLC de la save).
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
+	import { setSaveDlc } from '#lib/api/live.svelte.ts';
 	import { Puzzle } from '@lucide/svelte';
 	import { t } from '#lib/i18n/index.ts';
 	import { server } from '#lib/mock/instance.svelte.ts';
@@ -23,8 +25,11 @@
 	let draft = $state<Record<BuiltinMod, boolean>>({ 'space-age': false, quality: false, 'elevated-rails': false });
 	let saving = $state(false);
 
+	// Ne repart des valeurs de la save que si elles changent vraiment (le rafraîchissement
+	// périodique recrée l'objet sans rien changer).
+	const savedKey = $derived(JSON.stringify(save.builtins));
 	$effect(() => {
-		draft = { ...save.builtins };
+		draft = JSON.parse(savedKey);
 	});
 
 	const pack = $derived(saves.pack(save.packId));
@@ -35,9 +40,15 @@
 
 	async function apply() {
 		saving = true;
-		await latency(300, 600);
-		saves.setBuiltins(save.id, draft);
-		saving = false;
+		if (mode.live) {
+			const ok = await setSaveDlc(save.id, $state.snapshot(draft));
+			saving = false;
+			if (!ok) return;
+		} else {
+			await latency(300, 600);
+			saves.setBuiltins(save.id, draft);
+			saving = false;
+		}
 		toast.success(t('saves.dlc.saved'), { title: running ? t('saves.dlc.nextStart') : undefined });
 	}
 </script>

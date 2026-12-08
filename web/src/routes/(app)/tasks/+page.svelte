@@ -3,6 +3,7 @@
 	tâches interrompues par un redémarrage du manager à relancer, historique filtrable.
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import { Activity, Archive, CircleAlert, CircleCheck, CircleX, FlaskConical, History, ListChecks, Lock, LockOpen, Radio } from '@lucide/svelte';
 	import { clock } from '#lib/clock.svelte.ts';
 	import { formatDate, formatDuration, formatPercent, formatRelative, t } from '#lib/i18n/index.ts';
@@ -139,7 +140,7 @@
 			<Tooltip text={tm('tasks.liveHint')}><Badge status="ok" icon={Radio}>{tm('tasks.live')}</Badge></Tooltip>
 		{/snippet}
 		{#snippet actions()}
-			<Menu label={tm('tasks.demo.menu')} icon={FlaskConical} variant="default" items={demoItems} />
+			{#if !mode.live}<Menu label={tm('tasks.demo.menu')} icon={FlaskConical} variant="default" items={demoItems} />{/if}
 		{/snippet}
 	</PageHeader>
 

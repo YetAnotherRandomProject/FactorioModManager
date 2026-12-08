@@ -5,6 +5,7 @@
 	la partie en cours sont proposés au mod manager de bureau (lien `fmm://join`).
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import {
 		CirclePlay,
 		ExternalLink,
@@ -296,7 +297,7 @@
 						<span class="label">{t('saves.live.modsTitle')}</span>
 						<p class="dim small">{t('saves.live.modsText')}</p>
 						<CodeBlock code={joinLink()} title={t('saves.live.joinLink')} />
-						<p class="dim small">{t('saves.live.joinPage', { url: `${SERVER.publicUrl}/join` })}</p>
+						<p class="dim small">{t('saves.live.joinPage', { url: mode.live ? `${SERVER.publicUrl}/api/public/modpack` : `${SERVER.publicUrl}/join` })}</p>
 					</div>
 				</div>
 			</Panel>

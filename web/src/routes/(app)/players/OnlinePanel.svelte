@@ -77,7 +77,7 @@
 
 <Panel title={t('mods-joueurs.players.online.title')} icon={Users} inset>
 	{#snippet actions()}
-		<Badge status={server.isRunning && list.length ? 'ok' : 'neutral'}>{server.isRunning ? list.length : 0} / {SERVER.maxPlayers}</Badge>
+		<Badge status={server.isRunning && list.length ? 'ok' : 'neutral'}>{server.isRunning ? list.length : 0} / {SERVER.maxPlayers || t('partie-headless-copies.newGame.server.unlimited')}</Badge>
 	{/snippet}
 	{#if !server.isRunning}
 		<EmptyState compact icon={Users} title={t('mods-joueurs.players.online.stopped')} description={t('mods-joueurs.players.online.stoppedText')} />

@@ -204,7 +204,7 @@ export default {
 				url: {
 					title: 'URL publique',
 					publicUrl: 'URL publique du manager',
-					publicUrlHint: 'Adresse donnée aux joueurs pour télécharger les mods (lien fmm://join, page /join). Sans chemin.',
+					publicUrlHint: 'Adresse donnée aux joueurs pour télécharger les mods (lien fmm://join). Sans chemin.',
 					httpTitle: 'URL en HTTP',
 					httpText: 'Les joueurs téléchargent les mods sans chiffrement et la connexion d’administration depuis l’extérieur est refusée. Activez le HTTPS ou placez le manager derrière un proxy HTTPS.',
 					httpsOk: 'Les téléchargements des joueurs sont chiffrés.',
@@ -279,7 +279,11 @@ export default {
 					shortHint: 'L’app interroge le serveur de jeu pour trouver le manager.',
 					page: 'Page web',
 					pageHint: 'Instructions pour les joueurs sans l’app (liste des mods, version du jeu).',
-					wellKnown: 'Découverte automatique'
+					wellKnown: 'Découverte automatique',
+					manifest: 'Liste des mods (JSON)',
+					manifestHint: 'Mods de la partie en cours, avec SHA1 et liens de téléchargement.',
+					game: 'Adresse du jeu',
+					gameHint: 'À saisir dans Factorio : Multijoueur › Se connecter à une adresse.'
 				},
 				check: {
 					title: 'Vérifier l’accès depuis Internet',
@@ -979,7 +983,7 @@ export default {
 				url: {
 					title: 'Public URL',
 					publicUrl: 'Manager public URL',
-					publicUrlHint: 'Address given to players to download mods (fmm://join link, /join page). No path.',
+					publicUrlHint: 'Address given to players to download mods (fmm://join link). No path.',
 					httpTitle: 'HTTP URL',
 					httpText: 'Players download mods unencrypted and admin sign-in from outside is refused. Enable HTTPS or put the manager behind an HTTPS proxy.',
 					httpsOk: 'Player downloads are encrypted.',
@@ -1054,7 +1058,11 @@ export default {
 					shortHint: 'The app asks the game server where the manager is.',
 					page: 'Web page',
 					pageHint: 'Instructions for players without the app (mod list, game version).',
-					wellKnown: 'Automatic discovery'
+					wellKnown: 'Automatic discovery',
+					manifest: 'Mod list (JSON)',
+					manifestHint: 'Mods of the running game, with SHA1 and download links.',
+					game: 'Game address',
+					gameHint: 'Enter it in Factorio: Multiplayer › Connect to address.'
 				},
 				check: {
 					title: 'Check access from the Internet',

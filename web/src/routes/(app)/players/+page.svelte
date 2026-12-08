@@ -5,6 +5,7 @@
 	prochain démarrage.
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import { Ban, History, ListChecks, Shield, ShieldCheck, Users } from '@lucide/svelte';
 	import { clock } from '#lib/clock.svelte.ts';
 	import { formatRelative, t } from '#lib/i18n/index.ts';
@@ -47,7 +48,7 @@
 		addOpen = true;
 	}
 
-	const conflict = LAST_RECONCILIATION.conflicts[0];
+	const conflict = mode.live ? undefined : LAST_RECONCILIATION.conflicts[0];
 </script>
 
 <svelte:head><title>{t('mods-joueurs.players.title')} · {t('common.app.name')}</title></svelte:head>
@@ -60,7 +61,7 @@
 			label={t('mods-joueurs.players.tiles.online')}
 			icon={Users}
 			value={server.isRunning ? String(server.online.length) : '—'}
-			unit={t('mods-joueurs.players.tiles.onlineOf', { max: SERVER.maxPlayers })}
+			unit={t('mods-joueurs.players.tiles.onlineOf', { max: SERVER.maxPlayers || t('partie-headless-copies.newGame.server.unlimited') })}
 			hint={server.isRunning ? (server.activeSave?.name ?? '') : t('common.status.stopped')}
 		/>
 		<StatTile

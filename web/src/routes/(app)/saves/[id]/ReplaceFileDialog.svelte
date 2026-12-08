@@ -4,6 +4,7 @@
 	pack figé ou conservation du pack.
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import { untrack } from 'svelte';
 	import { FileArchive, FileUp } from '@lucide/svelte';
 	import { formatBytes, t } from '#lib/i18n/index.ts';
@@ -29,7 +30,7 @@
 	const pack = $derived(saves.pack(save?.packId));
 	const running = $derived(!!save && saves.isActive(save) && server.isRunning);
 	const diff = $derived<DiffItem[]>(
-		replaceDiff(pack).map((d) => ({
+		(mode.live ? (saves.replacePreview ?? []) : replaceDiff(pack)).map((d) => ({
 			kind: d.from === null ? 'added' : d.to === null ? 'removed' : 'changed',
 			label: d.name,
 			from: d.from,
@@ -57,7 +58,7 @@
 			return;
 		}
 		step = 'diff';
-		toast.info(t('saves.replace.analyzed'), { title: t('saves.replace.preReplaceMade') });
+		toast.info(t('saves.replace.analyzed'), mode.live ? undefined : { title: t('saves.replace.preReplaceMade') });
 	}
 
 	async function finish(update: boolean) {
@@ -66,6 +67,10 @@
 		saves.applyReplaceDiff(saveId, update);
 		applying = false;
 		open = false;
+		if (mode.live) {
+			if (update) toast.success(t('saves.replace.applied', { save: save?.name ?? '' }));
+			return;
+		}
 		toast.success(update ? t('saves.replace.packUpdated', { pack: pack?.name ?? '' }) : t('saves.replace.packKept'));
 	}
 </script>
@@ -86,8 +91,15 @@
 			{:else if step === 'analyzing'}
 				<div class="center"><Spinner label={t('saves.replace.analyzing')} /></div>
 			{:else}
-				<p>{t('saves.replace.diffIntro', { pack: pack?.name ?? '' })}</p>
-				<Diff items={diff} />
+				<p>{mode.live ? t('saves.replace.diffIntroLive') : t('saves.replace.diffIntro', { pack: pack?.name ?? '' })}</p>
+				{#if diff.length}
+					<Diff items={diff} />
+				{:else}
+					<Alert kind="ok" compact>{t('saves.replace.noDiff')}</Alert>
+				{/if}
+				{#if mode.live}
+					<Alert kind="info" compact>{t('saves.replace.liveBackup')}</Alert>
+				{/if}
 				{#if pack?.kind === 'shared'}
 					<Alert kind="warn" compact>{t('saves.replace.sharedPack')}</Alert>
 				{/if}
@@ -95,7 +107,10 @@
 		</div>
 	{/if}
 	{#snippet footer()}
-		{#if step === 'diff'}
+		{#if step === 'diff' && mode.live}
+			<Button variant="ghost" loading={applying} onclick={() => finish(false)}>{t('common.actions.cancel')}</Button>
+			<Button variant="confirm" loading={applying} onclick={() => finish(true)}>{t('saves.replace.apply')}</Button>
+		{:else if step === 'diff'}
 			<Button variant="ghost" loading={applying} onclick={() => finish(false)}>{t('saves.replace.keepPack')}</Button>
 			<Button variant="confirm" loading={applying} disabled={pack?.kind !== 'frozen'} onclick={() => finish(true)}>{t('saves.replace.updatePack')}</Button>
 		{:else}

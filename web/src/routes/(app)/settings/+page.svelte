@@ -4,6 +4,7 @@
 	à part. L'onglet actif est dans l'URL (`?tab=`).
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import { onMount } from 'svelte';
 	import { Bell, Gamepad2, Globe, Hourglass, KeyRound, RefreshCw, Save as SaveIcon, Settings, SlidersHorizontal } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
@@ -49,7 +50,7 @@
 	const tabs = $derived.by((): TabItem[] => {
 		const data = settings.bundle;
 		const credsMissing = data ? !data.credentials.portal.configured : false;
-		const httpUrl = data ? data.network.publicUrl.startsWith('http:') || data.network.restartRequired : false;
+		const httpUrl = data && !mode.live ? data.network.publicUrl.startsWith('http:') || data.network.restartRequired : false;
 		const hostShort = data ? data.shutdown.hostGraceS < data.shutdown.stopTimeoutS + data.shutdown.hostMarginS : false;
 		const discordOff = data ? !data.discord.configured : false;
 		return [
@@ -58,7 +59,7 @@
 			{ id: 'credentials', label: t(`${P}.tabs.credentials`), icon: KeyRound, badge: credsMissing ? '!' : undefined },
 			{ id: 'network', label: t(`${P}.tabs.network`), icon: Globe, badge: httpUrl ? '!' : undefined },
 			{ id: 'discord', label: t(`${P}.tabs.discord`), icon: Bell, badge: discordOff ? '!' : undefined },
-			{ id: 'shutdown', label: t(`${P}.tabs.shutdown`), icon: Hourglass, badge: hostShort ? '!' : undefined },
+			{ id: 'shutdown', label: t(`${P}.tabs.shutdown`), icon: Hourglass, badge: hostShort && !mode.live ? '!' : undefined },
 			{ id: 'prefs', label: t(`${P}.tabs.prefs`), icon: SlidersHorizontal }
 		];
 	});

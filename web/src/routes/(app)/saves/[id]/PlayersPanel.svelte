@@ -5,6 +5,7 @@
 	servis par le serveur, lien `fmm://join` et page `/join`.
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import { Scale, Users } from '@lucide/svelte';
 	import { t } from '#lib/i18n/index.ts';
 	import { SERVER, modFile } from '#lib/mock/core.ts';
@@ -86,11 +87,13 @@
 
 		<CodeBlock code={joinLink()} title={t('saves.players.joinLink')} />
 		<p class="dim small">
-			{t('saves.players.shortLink', { link: joinShortLink() })}
-			<br />
-			{t('saves.players.joinPage', { url: `${SERVER.publicUrl}/join` })}
+			{#if !mode.live}
+				{t('saves.players.shortLink', { link: joinShortLink() })}
+				<br />
+			{/if}
+			{t('saves.players.joinPage', { url: mode.live ? `${SERVER.publicUrl}/api/public/modpack` : `${SERVER.publicUrl}/join` })}
 		</p>
-		{#if SERVER.publicUrl.startsWith('http:')}
+		{#if !mode.live && SERVER.publicUrl.startsWith('http:')}
 			<Alert kind="warn" compact>{t('saves.players.http')}</Alert>
 		{/if}
 		{#if !current}

@@ -188,6 +188,14 @@ pub fn pick_installed(app: &App, save_version: &str, wanted: Option<&str>) -> Op
     }
     let save_v: Version = save_version.parse().ok()?;
     let branch = branch_of(save_version);
+    // Version figée pour la branche, si installée et capable de charger la save.
+    let pinned = app.db().settings.branches.get(&branch).and_then(|b| b.pinned.clone());
+    if let Some(p) = pinned
+        && p.parse::<Version>().is_ok_and(|v| v >= save_v)
+        && executable(app, &p).is_some()
+    {
+        return Some(p);
+    }
     installed(app)
         .into_iter()
         .filter(|i| i.branch == branch && i.version.parse::<Version>().is_ok_and(|v| v >= save_v))
@@ -203,6 +211,13 @@ pub fn latest_in_branch(app: &App, save_version: &str) -> Result<String> {
     let in_branch: Vec<String> = cat.versions.into_iter().filter(|e| e.branch == branch).map(|e| e.version).collect();
     // Les versions plus récentes que la dernière stable sont expérimentales : on les évite
     // sauf si la branche n'a que ça.
+    let pref = app.db().settings.branches.get(&branch).cloned().unwrap_or_default();
+    if let Some(p) = pref.pinned.filter(|p| in_branch.contains(p)) {
+        return Ok(p);
+    }
+    if pref.experimental && let Some(v) = in_branch.first() {
+        return Ok(v.clone());
+    }
     in_branch
         .iter()
         .find(|v| stable.is_none_or(|s| v.parse::<Version>().is_ok_and(|v| v <= s)))

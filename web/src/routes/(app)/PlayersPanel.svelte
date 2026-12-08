@@ -33,7 +33,7 @@
 
 <Panel title={t('dashboard.players.title')} icon={Users} inset>
 	{#snippet actions()}
-		<Badge status={players.length ? 'ok' : 'neutral'}>{players.length} / {SERVER.maxPlayers}</Badge>
+		<Badge status={players.length ? 'ok' : 'neutral'}>{players.length} / {SERVER.maxPlayers || t('partie-headless-copies.newGame.server.unlimited')}</Badge>
 		<Button size="sm" variant="ghost" href="/players">{t('dashboard.players.manage')}</Button>
 	{/snippet}
 	{#if !server.isRunning}

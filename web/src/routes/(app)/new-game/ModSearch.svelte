@@ -8,6 +8,7 @@
 	import { Check, Globe, HardDrive, Plus, Search, Settings } from '@lucide/svelte';
 	import { formatNumber, t } from '#lib/i18n/index.ts';
 	import { SERVER } from '#lib/mock/core.ts';
+	import { mode } from '#lib/api/mode.ts';
 	import { SEARCH_EXAMPLES, defaultChoice, mergeHits, modApiOf, searchPortal, searchRepo, type SearchHit, type VersionChoice } from '#lib/mock/new-game.ts';
 	import { latency } from '#lib/mock/util.ts';
 	import { Alert, Badge, Button, EmptyState, Panel, Segmented, Select, Spinner, TextInput, Toggle, Tooltip, toast } from '#lib/ui/index.ts';
@@ -24,7 +25,8 @@
 
 	let query = $state('');
 	let filter = $state<SourceFilter>('all');
-	let portalHits = $state<SearchHit[]>([]);
+	let submitted = $state('');
+	const portalHits = $derived<SearchHit[]>(submitted ? searchPortal(submitted, draft.branch) : []);
 	let loading = $state(false);
 	let picks = $state<Record<string, string>>({});
 	let seq = 0;
@@ -33,7 +35,7 @@
 		const q = query.trim();
 		const s = ++seq;
 		if (!q) {
-			portalHits = [];
+			submitted = '';
 			loading = false;
 			return;
 		}
@@ -41,7 +43,7 @@
 		const timer = setTimeout(async () => {
 			await latency(250, 650);
 			if (s !== seq) return;
-			portalHits = searchPortal(q);
+			submitted = q;
 			loading = false;
 		}, 180);
 		return () => clearTimeout(timer);
@@ -184,7 +186,7 @@
 	{#snippet footer()}
 		<span class="dim small">{t('new-game.search.footer', { api: modApiOf(draft.version), version: draft.version })}</span>
 		<span class="spacer"></span>
-		<Toggle size="sm" checked={!draft.portalConnected} label={t('new-game.search.demo.label')} onchange={(v) => setPortal(!v)} />
+		{#if !mode.live}<Toggle size="sm" checked={!draft.portalConnected} label={t('new-game.search.demo.label')} onchange={(v) => setPortal(!v)} />{/if}
 		<Button size="sm" variant="ghost" icon={Settings} href="/settings?tab=credentials">{t('new-game.search.credentials')}</Button>
 	{/snippet}
 </Panel>

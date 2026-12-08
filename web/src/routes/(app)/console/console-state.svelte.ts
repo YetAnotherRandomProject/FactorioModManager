@@ -2,20 +2,23 @@
  * État de l'écran Console qui survit à la navigation : historique des commandes (persisté
  * dans le navigateur, comme un shell), lignes de réponse aux commandes et vidage de l'affichage.
  */
+import { mode } from '#lib/api/mode.ts';
 import { SEED_HISTORY, type HistoryEntry } from '#lib/mock/console-taches-journal.ts';
 
-const STORAGE_KEY = 'fmm.console.history';
+// Serveur réel : historique distinct, sans les commandes de démonstration.
+const STORAGE_KEY = mode.live ? 'fmm.live.console.history' : 'fmm.console.history';
+const SEED: readonly HistoryEntry[] = mode.live ? [] : SEED_HISTORY;
 const MAX_HISTORY = 100;
 
 function load(): HistoryEntry[] {
-	if (typeof localStorage === 'undefined') return structuredClone(SEED_HISTORY as HistoryEntry[]);
+	if (typeof localStorage === 'undefined') return structuredClone(SEED as HistoryEntry[]);
 	try {
 		const raw = localStorage.getItem(STORAGE_KEY);
 		if (raw) return JSON.parse(raw) as HistoryEntry[];
 	} catch {
 		// historique illisible : on repart de l'historique de démo
 	}
-	return structuredClone(SEED_HISTORY as HistoryEntry[]);
+	return structuredClone(SEED as HistoryEntry[]);
 }
 
 class ConsoleState {

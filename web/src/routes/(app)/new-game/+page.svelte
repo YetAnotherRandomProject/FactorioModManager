@@ -7,6 +7,9 @@
 	import { ArrowLeft, ArrowRight, CircleCheck, Play, Plus, SquarePlus, X } from '@lucide/svelte';
 	import { t } from '#lib/i18n/index.ts';
 	import { jobs } from '#lib/mock/jobs.svelte.ts';
+	import { SERVER } from '#lib/mock/core.ts';
+	import { mode } from '#lib/api/mode.ts';
+	import { liveData } from '#lib/api/live.svelte.ts';
 	import { saves } from '#lib/mock/saves.svelte.ts';
 	import { session } from '#lib/mock/session.svelte.ts';
 	import { Alert, Button, EmptyState, PageHeader, Panel, ProgressBar, Stepper, toast } from '#lib/ui/index.ts';
@@ -18,6 +21,13 @@
 	import { Draft } from './draft.svelte.ts';
 
 	let draft = $state(new Draft());
+
+	// Serveur réel : les identifiants du portail arrivent après la création du brouillon.
+	$effect(() => {
+		if (!mode.live) return;
+		void liveData.tick;
+		draft.portalConnected = SERVER.credentials.portal.configured;
+	});
 	let current = $state(0);
 	let visited = $state(0);
 

@@ -20,8 +20,8 @@
 
 	let { save }: Props = $props();
 
-	let enabled = $state<Record<string, boolean>>({});
-	let values = $state<Record<string, OverrideValue>>({});
+	let enabled = $state<Record<string, boolean>>(Object.fromEntries(SERVER_SETTING_KEYS.map((k) => [k.key, false])));
+	let values = $state<Record<string, OverrideValue>>(Object.fromEntries(SERVER_SETTING_KEYS.map((k) => [k.key, k.global])));
 	let saving = $state(false);
 	let showJson = $state(false);
 

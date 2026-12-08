@@ -16,26 +16,27 @@ use tokio_stream::wrappers::BroadcastStream;
 use tower_http::services::{ServeDir, ServeFile};
 
 use crate::auth;
+use crate::backups;
 use crate::game::{self, Launch, Status};
 use crate::headless;
 use crate::saves;
-use crate::state::{Account, App, GameSettings, ModStatus, Role, now};
+use crate::state::{Account, App, GameSettings, ModStatus, Role, Schedule, now};
 
 // ---------------------------------------------------------------- erreurs
 
-pub struct ApiError(StatusCode, String);
+pub struct ApiError(pub StatusCode, pub String);
 
 impl ApiError {
-    fn bad(msg: impl Into<String>) -> ApiError {
+    pub(crate) fn bad(msg: impl Into<String>) -> ApiError {
         ApiError(StatusCode::BAD_REQUEST, msg.into())
     }
-    fn forbidden() -> ApiError {
+    pub(crate) fn forbidden() -> ApiError {
         ApiError(StatusCode::FORBIDDEN, "action réservée à un rôle supérieur".into())
     }
-    fn not_found(what: &str) -> ApiError {
+    pub(crate) fn not_found(what: &str) -> ApiError {
         ApiError(StatusCode::NOT_FOUND, format!("{what} introuvable"))
     }
-    fn conflict(msg: impl Into<String>) -> ApiError {
+    pub(crate) fn conflict(msg: impl Into<String>) -> ApiError {
         ApiError(StatusCode::CONFLICT, msg.into())
     }
 }
@@ -48,11 +49,16 @@ impl From<anyhow::Error> for ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
+        if self.0.is_server_error() {
+            tracing::error!("erreur {} : {}", self.0.as_u16(), self.1);
+        } else {
+            tracing::warn!("refusé {} : {}", self.0.as_u16(), self.1);
+        }
         (self.0, Json(json!({ "error": self.1 }))).into_response()
     }
 }
 
-type ApiResult<T = Json<Value>> = Result<T, ApiError>;
+pub(crate) type ApiResult<T = Json<Value>> = Result<T, ApiError>;
 
 // ---------------------------------------------------------------- authentification
 
@@ -69,7 +75,7 @@ impl FromRequestParts<App> for User {
 }
 
 impl User {
-    fn require(&self, role: Role) -> Result<(), ApiError> {
+    pub(crate) fn require(&self, role: Role) -> Result<(), ApiError> {
         if self.0.role >= role { Ok(()) } else { Err(ApiError::forbidden()) }
     }
 }
@@ -130,6 +136,7 @@ async fn login(State(app): State<App>, Json(b): Json<LoginBody>) -> ApiResult<Re
     }
     let account = account.unwrap();
     let cookie = auth::open_session(&app, &account.username);
+    app.audit(Some(&account.username), "auth.login", &account.username, json!({}));
     Ok(([(header::SET_COOKIE, cookie)], Json(json!({ "user": account_json(&account) }))).into_response())
 }
 
@@ -148,7 +155,7 @@ fn status_json(app: &App) -> Value {
     let (mem_total, cores) = game::host_stats();
     json!({
         "process": process,
-        "host": { "mem_total": mem_total, "cores": cores },
+        "host": { "mem_total": mem_total, "cores": cores, "arch": std::env::consts::ARCH },
         "game": st,
         "save": save.map(|s| json!({ "id": s.id, "name": s.name, "game_version": s.game_version })),
         "uptime": st.started_at.map(|t| now().saturating_sub(t)),
@@ -199,6 +206,9 @@ async fn console(State(app): State<App>, u: User, Json(b): Json<ConsoleBody>) ->
         u.require(Role::Admin)?;
     }
     let out = game::rcon(&app, cmd).await.map_err(|e| ApiError::conflict(format!("{e:#}")))?;
+    if cmd.starts_with('/') {
+        app.audit(Some(&u.0.username), "server.command", cmd.chars().take(200).collect::<String>(), json!({}));
+    }
     Ok(Json(json!({ "output": out })))
 }
 
@@ -210,7 +220,7 @@ struct StartBody {
 }
 
 /// Lance la préparation (installation du headless si besoin, mods, --sync-mods) puis le jeu.
-fn launch(app: &App, save_id: String) -> Result<(), ApiError> {
+pub(crate) fn launch(app: &App, save_id: String) -> Result<(), ApiError> {
     let save = app.db().saves.iter().find(|s| s.id == save_id).cloned().ok_or_else(|| ApiError::not_found("save"))?;
     if !save.ready() {
         return Err(ApiError::conflict("des mods manquent encore pour cette save"));
@@ -260,32 +270,25 @@ fn launch(app: &App, save_id: String) -> Result<(), ApiError> {
 
 async fn game_start(State(app): State<App>, u: User, Json(b): Json<StartBody>) -> ApiResult {
     u.require(Role::Moderator)?;
-    launch(&app, b.save_id)?;
+    let name = app.db().saves.iter().find(|s| s.id == b.save_id).map(|s| s.name.clone()).unwrap_or_default();
+    launch(&app, b.save_id.clone())?;
+    app.audit(Some(&u.0.username), "server.start", name, json!({ "save_id": b.save_id }));
     Ok(Json(status_json(&app)))
 }
 
 async fn game_stop(State(app): State<App>, u: User) -> ApiResult {
     u.require(Role::Moderator)?;
     game::stop(&app).map_err(|e| ApiError::conflict(e.to_string()))?;
+    app.audit(Some(&u.0.username), "server.stop", "", json!({}));
     Ok(Json(status_json(&app)))
 }
 
 async fn game_restart(State(app): State<App>, u: User) -> ApiResult {
     u.require(Role::Moderator)?;
     let save_id = app.game.state().save_id.ok_or_else(|| ApiError::conflict("aucune partie en cours"))?;
-    game::stop(&app).map_err(|e| ApiError::conflict(e.to_string()))?;
-    let app2 = app.clone();
-    tokio::spawn(async move {
-        for _ in 0..400 {
-            if app2.game.state().status == Status::Stopped {
-                if let Err(e) = launch(&app2, save_id) {
-                    app2.game.push("error", format!("Redémarrage impossible : {}", e.1));
-                }
-                return;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-        }
-    });
+    let _ = save_id;
+    app.audit(Some(&u.0.username), "server.restart", "", json!({}));
+    restart_game(&app)?;
     Ok(Json(status_json(&app)))
 }
 
@@ -310,7 +313,7 @@ async fn saves_list(State(app): State<App>, _u: User) -> Json<Value> {
 }
 
 /// Écrit un champ de fichier multipart dans un fichier temporaire ; renvoie (chemin, nom).
-async fn receive_file(app: &App, mut mp: Multipart) -> Result<(std::path::PathBuf, String), ApiError> {
+pub(crate) async fn receive_file(app: &App, mut mp: Multipart) -> Result<(std::path::PathBuf, String), ApiError> {
     use tokio::io::AsyncWriteExt;
     while let Some(mut field) = mp.next_field().await.map_err(|e| ApiError::bad(e.to_string()))? {
         if field.name() != Some("file") {
@@ -338,6 +341,7 @@ async fn saves_upload(State(app): State<App>, u: User, mp: Multipart) -> ApiResu
     let rec = tokio::task::spawn_blocking(move || saves::import(&a, &p, &name)).await.map_err(|e| anyhow!("{e}"))?;
     let _ = std::fs::remove_file(&path);
     let rec = rec.map_err(|e| ApiError::bad(format!("{e:#}")))?;
+    app.audit(Some(&u.0.username), "save.upload", &rec.name, json!({ "version": rec.game_version }));
     // Les mods manquants sont téléchargés tout de suite si le compte est configuré.
     let has_creds = !app.db().settings.factorio_token.is_empty();
     if has_creds && !rec.ready() {
@@ -346,8 +350,12 @@ async fn saves_upload(State(app): State<App>, u: User, mp: Multipart) -> ApiResu
     Ok(Json(json!({ "save": rec })))
 }
 
-fn start_resolve(app: &App, id: String) -> u64 {
-    let job = app.jobs.start("resolve", "Téléchargement des mods");
+pub(crate) fn start_resolve(app: &App, id: String) -> u64 {
+    let name = app.db().saves.iter().find(|s| s.id == id).map(|s| s.name.clone()).unwrap_or_default();
+    let (job, fresh) = app.jobs.start_once("resolve", format!("Téléchargement des mods de « {name} »"), &id);
+    if !fresh {
+        return job;
+    }
     let a = app.clone();
     tokio::task::spawn_blocking(move || {
         let r = saves::resolve(&a, &id, |p, m| a.jobs.progress(job, p, m));
@@ -362,6 +370,7 @@ async fn save_get(State(app): State<App>, _u: User, Path(id): Path<String>) -> A
     v["ready"] = json!(s.ready());
     v["branch"] = json!(s.branch());
     v["autosaves"] = json!(saves::autosaves(&app, &id));
+    v["mod_settings"] = json!(saves::mod_settings_info(&app, &id));
     v["headless_resolved"] = json!(headless::pick_installed(&app, &s.game_version, s.headless_version.as_deref()));
     Ok(Json(v))
 }
@@ -399,7 +408,9 @@ async fn save_delete(State(app): State<App>, u: User, Path(id): Path<String>) ->
     if st.save_id.as_deref() == Some(&id) && st.status != Status::Stopped {
         return Err(ApiError::conflict("arrêtez la partie avant de supprimer sa save"));
     }
+    let name = app.db().saves.iter().find(|s| s.id == id).map(|s| s.name.clone()).unwrap_or_default();
     saves::delete(&app, &id)?;
+    app.audit(Some(&u.0.username), "save.delete", name, json!({}));
     Ok(Json(json!({})))
 }
 
@@ -467,10 +478,357 @@ async fn autosave_restore(State(app): State<App>, u: User, Path((id, file)): Pat
         return Err(ApiError::conflict("arrêtez la partie avant de restaurer une autosave"));
     }
     saves::restore_autosave(&app, &id, &file)?;
+    saves::refresh_size(&app, &id)?;
+    app.audit(Some(&u.0.username), "save.restore", &id, json!({ "file": file }));
     Ok(Json(json!({})))
 }
 
-async fn file_response(path: &std::path::Path, name: &str) -> ApiResult<Response> {
+#[derive(Deserialize)]
+struct CopyNowBody {
+    /// Nom choisi (sans `.zip`) ; vide : nom automatique.
+    #[serde(default)]
+    name: String,
+    /// `manual` (défaut), `scheduled` (lancement à la main de la planification) ou `safety`.
+    #[serde(default)]
+    kind: String,
+    #[serde(default)]
+    note: String,
+    #[serde(default)]
+    keep: bool,
+}
+
+async fn copy_now(State(app): State<App>, u: User, Path(id): Path<String>, Json(b): Json<CopyNowBody>) -> ApiResult {
+    u.require(Role::Admin)?;
+    if !app.db().saves.iter().any(|s| s.id == id) {
+        return Err(ApiError::not_found("save"));
+    }
+    let scheduled = b.kind == "scheduled";
+    let safety = b.kind == "safety";
+    let wanted = b.name.trim().trim_end_matches(".zip");
+    let file = if scheduled || safety || wanted.is_empty() {
+        saves::new_copy_name(&app, &id, if scheduled { "scheduled" } else if safety { "safety" } else { "manual" })
+    } else {
+        let f = format!("{wanted}.zip");
+        if !saves::safe_copy_name(&f) || f.starts_with("_autosave") || f.starts_with("fmm-") {
+            return Err(ApiError::bad("nom de copie invalide (lettres, chiffres, . _ -)"));
+        }
+        if saves::copy_exists(&app, &id, &f) {
+            return Err(ApiError::conflict("une copie porte déjà ce nom"));
+        }
+        f
+    };
+    backups::snapshot(&app, &id, &file).await?;
+    let note: String = b.note.trim().chars().take(200).collect();
+    let custom = saves::file_kind(&file).is_none();
+    saves::set_file_meta(&app, &id, &file, |m| {
+        if custom {
+            m.kind = Some("manual".into());
+        }
+        m.note = note;
+        m.by = Some(u.0.username.clone());
+        m.kept = b.keep;
+    })?;
+    if scheduled {
+        let keep = app.db().saves.iter().find(|s| s.id == id).and_then(|s| s.schedule.as_ref()).map(|s| s.keep);
+        if let Some(keep) = keep {
+            saves::prune_scheduled(&app, &id, keep);
+        }
+    }
+    app.audit(Some(&u.0.username), "save.copy", &id, json!({ "file": file }));
+    Ok(Json(json!({ "file": file })))
+}
+
+#[derive(Deserialize)]
+struct KeepBody {
+    kept: bool,
+}
+
+async fn copy_keep(State(app): State<App>, u: User, Path((id, file)): Path<(String, String)>, Json(b): Json<KeepBody>) -> ApiResult {
+    u.require(Role::Admin)?;
+    saves::autosave_path(&app, &id, &file).ok_or_else(|| ApiError::not_found("copie"))?;
+    saves::set_file_meta(&app, &id, &file, |m| m.kept = b.kept)?;
+    Ok(Json(json!({})))
+}
+
+async fn copy_delete(State(app): State<App>, u: User, Path((id, file)): Path<(String, String)>) -> ApiResult {
+    u.require(Role::Admin)?;
+    saves::delete_copy(&app, &id, &file).map_err(|_| ApiError::not_found("copie"))?;
+    app.audit(Some(&u.0.username), "save.copy_delete", &id, json!({ "file": file }));
+    Ok(Json(json!({})))
+}
+
+async fn schedule_put(State(app): State<App>, u: User, Path(id): Path<String>, Json(mut b): Json<Schedule>) -> ApiResult {
+    u.require(Role::Admin)?;
+    if b.mode != "interval" && b.mode != "hours" {
+        return Err(ApiError::bad("mode de planification inconnu"));
+    }
+    b.every_h = b.every_h.clamp(1, 168);
+    b.keep = b.keep.clamp(1, 100);
+    b.hours.retain(|h| *h < 24);
+    b.hours.sort();
+    b.hours.dedup();
+    if b.mode == "hours" && b.hours.is_empty() && b.enabled {
+        return Err(ApiError::bad("choisissez au moins une heure"));
+    }
+    let keep = b.keep;
+    let found = app.update(|db| match db.saves.iter_mut().find(|s| s.id == id) {
+        Some(s) => {
+            s.schedule = Some(b);
+            true
+        }
+        None => false,
+    })?;
+    if !found {
+        return Err(ApiError::not_found("save"));
+    }
+    let removed = saves::prune_scheduled(&app, &id, keep);
+    app.audit(Some(&u.0.username), "save.schedule", &id, json!({}));
+    Ok(Json(json!({ "removed": removed })))
+}
+
+async fn discord_test(State(app): State<App>, u: User) -> ApiResult {
+    u.require(Role::Admin)?;
+    let a = app.clone();
+    let r = tokio::task::spawn_blocking(move || crate::notify::test(&a)).await.map_err(|e| anyhow!("{e}"))?;
+    let (ok, err) = match &r {
+        Ok(()) => (true, String::new()),
+        Err(e) => (false, format!("{e:#}")),
+    };
+    app.update(|db| db.settings.discord.last_test = Some((now(), ok, err.clone())))?;
+    if !ok {
+        return Err(ApiError::bad(err));
+    }
+    Ok(Json(json!({ "ok": true, "at": now() })))
+}
+
+// ------------------------------------------------- remplacement du fichier et migration
+
+async fn replace_upload(State(app): State<App>, u: User, Path(id): Path<String>, mp: Multipart) -> ApiResult {
+    u.require(Role::Admin)?;
+    let st = app.game.state();
+    if st.save_id.as_deref() == Some(&id) && st.status != Status::Stopped {
+        return Err(ApiError::conflict("arrêtez la partie avant de remplacer son fichier"));
+    }
+    let (path, _) = receive_file(&app, mp).await?;
+    let (a, i, p) = (app.clone(), id.clone(), path.clone());
+    let r = tokio::task::spawn_blocking(move || saves::replace_preview(&a, &i, &p)).await.map_err(|e| anyhow!("{e}"))?;
+    let _ = std::fs::remove_file(&path);
+    let diff = r.map_err(|e| ApiError::bad(format!("{e:#}")))?;
+    Ok(Json(json!({ "diff": diff })))
+}
+
+async fn replace_apply(State(app): State<App>, u: User, Path(id): Path<String>) -> ApiResult {
+    u.require(Role::Admin)?;
+    let st = app.game.state();
+    if st.save_id.as_deref() == Some(&id) && st.status != Status::Stopped {
+        return Err(ApiError::conflict("arrêtez la partie avant de remplacer son fichier"));
+    }
+    let (a, i) = (app.clone(), id.clone());
+    let rec = tokio::task::spawn_blocking(move || saves::replace_apply(&a, &i))
+        .await
+        .map_err(|e| anyhow!("{e}"))?
+        .map_err(|e| ApiError::bad(format!("{e:#}")))?;
+    app.audit(Some(&u.0.username), "save.replace", &rec.name, json!({ "version": rec.game_version }));
+    if !rec.ready() && !app.db().settings.factorio_token.is_empty() {
+        start_resolve(&app, id);
+    }
+    Ok(Json(json!({ "save": rec })))
+}
+
+async fn replace_cancel(State(app): State<App>, u: User, Path(id): Path<String>) -> ApiResult {
+    u.require(Role::Admin)?;
+    let _ = std::fs::remove_file(app.save_dir(&id).join("replace.pending.zip"));
+    Ok(Json(json!({})))
+}
+
+#[derive(Deserialize)]
+struct MigrateQuery {
+    branch: String,
+}
+
+async fn migrate_plan(State(app): State<App>, u: User, Path(id): Path<String>, axum::extract::Query(q): axum::extract::Query<MigrateQuery>) -> ApiResult {
+    u.require(Role::Admin)?;
+    let a = app.clone();
+    let plan = tokio::task::spawn_blocking(move || saves::migration_plan(&a, &id, &q.branch))
+        .await
+        .map_err(|e| anyhow!("{e}"))?
+        .map_err(|e| ApiError::bad(format!("{e:#}")))?;
+    Ok(Json(json!({ "plan": plan })))
+}
+
+#[derive(Deserialize)]
+struct MigrateBody {
+    /// Version exacte du jeu cible (ex. « 2.1.25 »).
+    version: String,
+}
+
+async fn migrate_run(State(app): State<App>, u: User, Path(id): Path<String>, Json(b): Json<MigrateBody>) -> ApiResult {
+    u.require(Role::Admin)?;
+    b.version.parse::<fmm_core::version::Version>().map_err(|_| ApiError::bad("version invalide"))?;
+    let st = app.game.state();
+    if st.save_id.as_deref() == Some(&id) && st.status != Status::Stopped {
+        return Err(ApiError::conflict("arrêtez la partie avant de la migrer"));
+    }
+    let name = crate::notify::save_name(&app, &id);
+    let (job, fresh) = app.jobs.start_once("migrate", format!("Migration de « {name} » vers {}", b.version), &id);
+    if !fresh {
+        return Ok(Json(json!({ "job": job })));
+    }
+    app.audit(Some(&u.0.username), "save.migrate", &name, json!({ "to": b.version }));
+    let a = app.clone();
+    tokio::task::spawn_blocking(move || {
+        a.jobs.progress(job, Some(0.1), "Copie de sécurité et choix des versions des mods");
+        let r = saves::migrate(&a, &id, &b.version).map(|_| ());
+        if r.is_ok() {
+            crate::notify::send(&a, "migration_done", &[("save", &name), ("version", &b.version)]);
+        }
+        a.jobs.finish(job, &r);
+        let has_creds = !a.db().settings.factorio_token.is_empty();
+        if r.is_ok() && has_creds {
+            start_resolve(&a, id);
+        }
+    });
+    Ok(Json(json!({ "job": job })))
+}
+
+// ------------------------------------------------------------- branches du headless
+
+#[derive(Deserialize)]
+struct BranchBody {
+    /// Some(None) : retirer le figeage.
+    #[serde(default, deserialize_with = "double_option")]
+    pinned: Option<Option<String>>,
+    experimental: Option<bool>,
+}
+
+fn double_option<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Option<String>>, D::Error> {
+    Option::<String>::deserialize(d).map(Some)
+}
+
+async fn branch_put(State(app): State<App>, u: User, Path(branch): Path<String>, Json(b): Json<BranchBody>) -> ApiResult {
+    u.require(Role::Admin)?;
+    if let Some(Some(v)) = &b.pinned {
+        let ver: fmm_core::version::Version = v.parse().map_err(|_| ApiError::bad("version invalide"))?;
+        if crate::state::branch_of(v) != branch {
+            return Err(ApiError::bad("la version n'appartient pas à cette branche"));
+        }
+        // Une save plus récente que la version figée ne pourrait plus se lancer.
+        let newer: Vec<String> = app
+            .db()
+            .saves
+            .iter()
+            .filter(|s| s.branch() == branch && s.game_version.parse::<fmm_core::version::Version>().is_ok_and(|g| g > ver))
+            .map(|s| s.name.clone())
+            .collect();
+        if !newer.is_empty() {
+            return Err(ApiError::conflict(format!("saves plus récentes que {v} : {}", newer.join(", "))));
+        }
+    }
+    let details = json!({ "pinned": b.pinned, "experimental": b.experimental });
+    app.update(|db| {
+        let pref = db.settings.branches.entry(branch.clone()).or_default();
+        if let Some(p) = b.pinned {
+            pref.pinned = p;
+        }
+        if let Some(e) = b.experimental {
+            pref.experimental = e;
+        }
+    })?;
+    app.audit(Some(&u.0.username), "headless.branch", &branch, details);
+    Ok(Json(json!({})))
+}
+
+/// Branches dont la partie doit redémarrer sur la nouvelle version dès que le serveur est vide.
+pub(crate) static SWITCH_WHEN_EMPTY: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Redémarre la partie en cours (pour charger une autre version du jeu).
+pub(crate) fn restart_game(app: &App) -> Result<(), ApiError> {
+    let save_id = app.game.state().save_id.ok_or_else(|| ApiError::conflict("aucune partie en cours"))?;
+    game::stop(app).map_err(|e| ApiError::conflict(e.to_string()))?;
+    let app2 = app.clone();
+    tokio::spawn(async move {
+        for _ in 0..400 {
+            if app2.game.state().status == Status::Stopped {
+                if let Err(e) = launch(&app2, save_id) {
+                    app2.game.push("error", format!("Redémarrage impossible : {}", e.1));
+                }
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        }
+    });
+    Ok(())
+}
+
+#[derive(Deserialize)]
+struct SwitchBody {
+    #[serde(default)]
+    when_empty: bool,
+}
+
+async fn branch_switch(State(app): State<App>, u: User, Path(branch): Path<String>, Json(b): Json<SwitchBody>) -> ApiResult {
+    u.require(Role::Admin)?;
+    let st = app.game.state();
+    let on_branch = st.status == Status::Running && st.version.as_deref().map(crate::state::branch_of).as_deref() == Some(branch.as_str());
+    if !on_branch {
+        return Ok(Json(json!({ "result": "done" })));
+    }
+    app.audit(Some(&u.0.username), "headless.switch", &branch, json!({ "when_empty": b.when_empty }));
+    if b.when_empty && !st.players.is_empty() {
+        let mut l = SWITCH_WHEN_EMPTY.lock().unwrap();
+        if !l.contains(&branch) {
+            l.push(branch);
+        }
+        return Ok(Json(json!({ "result": "scheduled" })));
+    }
+    restart_game(&app)?;
+    Ok(Json(json!({ "result": "done" })))
+}
+
+async fn branch_switch_cancel(State(_app): State<App>, u: User, Path(branch): Path<String>) -> ApiResult {
+    u.require(Role::Admin)?;
+    SWITCH_WHEN_EMPTY.lock().unwrap().retain(|b| *b != branch);
+    Ok(Json(json!({})))
+}
+
+// ------------------------------------------------------------------ mod-settings.dat
+
+async fn mod_settings_upload(State(app): State<App>, u: User, Path(id): Path<String>, mp: Multipart) -> ApiResult {
+    u.require(Role::Admin)?;
+    if !app.db().saves.iter().any(|s| s.id == id) {
+        return Err(ApiError::not_found("save"));
+    }
+    let (path, _) = receive_file(&app, mp).await?;
+    let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+    // mod-settings.dat : en-tête de version (8 octets) + arbre de propriétés ; quelques Kio en pratique.
+    if !(9..=64 << 20).contains(&size) {
+        let _ = std::fs::remove_file(&path);
+        return Err(ApiError::bad("fichier mod-settings.dat invalide"));
+    }
+    let dest = saves::mod_settings_path(&app, &id);
+    if dest.is_file() {
+        let _ = std::fs::copy(&dest, app.save_dir(&id).join("mod-settings.before.dat"));
+    }
+    std::fs::rename(&path, &dest).or_else(|_| std::fs::copy(&path, &dest).map(|_| ())).map_err(anyhow::Error::from)?;
+    let _ = std::fs::remove_file(&path);
+    app.audit(Some(&u.0.username), "save.mod_settings", &id, json!({ "size": size }));
+    Ok(Json(json!({ "mod_settings": saves::mod_settings_info(&app, &id) })))
+}
+
+async fn mod_settings_download(State(app): State<App>, _u: User, Path(id): Path<String>) -> ApiResult<Response> {
+    let custom = saves::mod_settings_path(&app, &id);
+    let p = if custom.is_file() { custom } else { app.save_dir(&id).join("run").join("mods").join("mod-settings.dat") };
+    file_response(&p, "mod-settings.dat").await
+}
+
+async fn mod_settings_delete(State(app): State<App>, u: User, Path(id): Path<String>) -> ApiResult {
+    u.require(Role::Admin)?;
+    let _ = std::fs::remove_file(saves::mod_settings_path(&app, &id));
+    app.audit(Some(&u.0.username), "save.mod_settings", &id, json!({ "deleted": true }));
+    Ok(Json(json!({ "mod_settings": saves::mod_settings_info(&app, &id) })))
+}
+
+pub(crate) async fn file_response(path: &std::path::Path, name: &str) -> ApiResult<Response> {
     let bytes = tokio::fs::read(path).await.map_err(|_| ApiError::not_found("fichier"))?;
     let safe: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || "._- ".contains(c) { c } else { '_' }).collect();
     Ok((
@@ -483,14 +841,24 @@ async fn file_response(path: &std::path::Path, name: &str) -> ApiResult<Response
         .into_response())
 }
 
-async fn mods_upload(State(app): State<App>, u: User, mp: Multipart) -> ApiResult {
+#[derive(Deserialize)]
+struct ModUploadQuery {
+    /// Version hors portail (patch) : le zip est réécrit sous ce numéro avant d'entrer au dépôt.
+    patch_version: Option<String>,
+}
+
+async fn mods_upload(State(app): State<App>, u: User, axum::extract::Query(q): axum::extract::Query<ModUploadQuery>, mp: Multipart) -> ApiResult {
     u.require(Role::Admin)?;
+    if let Some(v) = &q.patch_version {
+        v.parse::<fmm_core::version::Version>().map_err(|_| ApiError::bad("version de patch invalide"))?;
+    }
     let (path, _) = receive_file(&app, mp).await?;
     let a = app.clone();
     let p = path.clone();
-    let r = tokio::task::spawn_blocking(move || saves::add_mod_zip(&a, &p)).await.map_err(|e| anyhow!("{e}"))?;
+    let r = tokio::task::spawn_blocking(move || saves::add_mod_zip(&a, &p, q.patch_version.as_deref())).await.map_err(|e| anyhow!("{e}"))?;
     let _ = std::fs::remove_file(&path);
     let (name, version) = r.map_err(|e| ApiError::bad(format!("zip de mod invalide : {e:#}")))?;
+    app.audit(Some(&u.0.username), "mod.upload", &name, json!({ "version": version }));
     Ok(Json(json!({ "name": name, "version": version })))
 }
 
@@ -503,7 +871,14 @@ async fn headless_catalog(State(app): State<App>, _u: User) -> ApiResult {
 }
 
 async fn headless_installed(State(app): State<App>, _u: User) -> Json<Value> {
-    Json(json!({ "installed": headless::installed(&app), "installing": app.jobs.running("install") }))
+    let branches = app.db().settings.branches.clone();
+    let scheduled = SWITCH_WHEN_EMPTY.lock().unwrap().clone();
+    Json(json!({
+        "installed": headless::installed(&app),
+        "installing": app.jobs.running("install"),
+        "branches": branches,
+        "switch_when_empty": scheduled,
+    }))
 }
 
 #[derive(Deserialize)]
@@ -515,9 +890,13 @@ async fn headless_install(State(app): State<App>, u: User, Json(b): Json<Install
     u.require(Role::Admin)?;
     b.version.parse::<fmm_core::version::Version>().map_err(|_| ApiError::bad("version invalide"))?;
     let job = app.jobs.start("install", format!("Installation de Factorio {}", b.version));
+    app.audit(Some(&u.0.username), "headless.install", &b.version, json!({}));
     let a = app.clone();
     tokio::task::spawn_blocking(move || {
         let r = headless::install(&a, &b.version, |p, m| a.jobs.progress(job, p, m));
+        if r.is_ok() {
+            crate::notify::send(&a, "headless", &[("version", &b.version)]);
+        }
         a.jobs.finish(job, &r);
     });
     Ok(Json(json!({ "job": job })))
@@ -530,6 +909,7 @@ async fn headless_uninstall(State(app): State<App>, u: User, Path(version): Path
         return Err(ApiError::conflict("cette version fait tourner la partie en cours"));
     }
     headless::uninstall(&app, &version).map_err(|e| ApiError::bad(e.to_string()))?;
+    app.audit(Some(&u.0.username), "headless.uninstall", &version, json!({}));
     Ok(Json(json!({})))
 }
 
@@ -541,6 +921,19 @@ fn settings_json(app: &App) -> Value {
         "factorio_username": s.factorio_username,
         "factorio_token_set": !s.factorio_token.is_empty(),
         "game": s.game,
+        "public_url": s.public_url,
+        "game_host": s.game_host,
+        "discord": {
+            "configured": !s.discord.url.is_empty(),
+            "url_masked": crate::notify::masked(&s.discord.url),
+            "locale": s.discord.locale,
+            "events": s.discord.events,
+            "last_test": s.discord.last_test.as_ref().map(|(at, ok, err)| json!({ "at": at, "ok": ok, "error": err })),
+            "updated_at": s.discord.updated_at,
+            "updated_by": s.discord.updated_by,
+        },
+        "shutdown": s.shutdown,
+        "schedule_defaults": s.schedule_defaults,
     })
 }
 
@@ -557,6 +950,19 @@ struct SettingsBody {
     factorio_token: Option<String>,
     /// Mot de passe : échangé contre un token auprès de factorio.com, jamais enregistré.
     factorio_password: Option<String>,
+    public_url: Option<String>,
+    game_host: Option<String>,
+    shutdown: Option<crate::state::Shutdown>,
+    schedule_defaults: Option<crate::state::ScheduleDefaults>,
+    discord: Option<DiscordBody>,
+}
+
+#[derive(Deserialize)]
+struct DiscordBody {
+    /// Absent : inchangée ; vide : webhook retiré.
+    url: Option<String>,
+    locale: Option<String>,
+    events: Option<std::collections::BTreeMap<String, bool>>,
 }
 
 fn factorio_login(username: &str, password: &str) -> anyhow::Result<(String, String)> {
@@ -587,9 +993,73 @@ async fn settings_put(State(app): State<App>, u: User, Json(b): Json<SettingsBod
                 .map_err(|e| ApiError::bad(format!("{e:#}")))?,
         );
     }
+    if let Some(u) = b.public_url.as_deref().map(str::trim).filter(|u| !u.is_empty()) {
+        let ok = (u.starts_with("http://") || u.starts_with("https://")) && !u.chars().any(|c| c.is_whitespace() || c.is_control());
+        if !ok || u.len() > 200 {
+            return Err(ApiError::bad("URL publique invalide"));
+        }
+    }
+    if let Some(h) = b.game_host.as_deref() {
+        if h.len() > 200 || h.chars().any(|c| c.is_whitespace() || c.is_control() || c == '/') {
+            return Err(ApiError::bad("adresse du jeu invalide"));
+        }
+    }
+    if let Some(url) = b.discord.as_ref().and_then(|d| d.url.as_deref()).map(str::trim).filter(|u| !u.is_empty()) {
+        if !crate::notify::valid_url(url) {
+            return Err(ApiError::bad("URL de webhook Discord invalide (https://discord.com/api/webhooks/…)"));
+        }
+    }
+    let network = b.public_url.is_some() || b.game_host.is_some();
+    let what: Vec<&str> = [
+        ("game", b.game.is_some()),
+        ("credentials", creds.is_some() || b.factorio_token.is_some()),
+        ("network", network),
+        ("discord", b.discord.is_some()),
+        ("shutdown", b.shutdown.is_some()),
+        ("saving", b.schedule_defaults.is_some()),
+    ]
+        .iter()
+        .filter(|(_, x)| *x)
+        .map(|(k, _)| *k)
+        .collect();
+    app.audit(Some(&u.0.username), "settings.update", what.join(", "), json!({}));
     app.update(|db| {
         if let Some(g) = b.game {
             db.settings.game = g;
+        }
+        if let Some(u) = b.public_url {
+            db.settings.public_url = u.trim().trim_end_matches('/').to_string();
+        }
+        if let Some(h) = b.game_host {
+            db.settings.game_host = h.trim().to_string();
+        }
+        if let Some(mut sd) = b.shutdown {
+            sd.stop_timeout_s = sd.stop_timeout_s.clamp(10, 3600);
+            sd.default_delay_s = sd.default_delay_s.min(3600);
+            sd.default_message = sd.default_message.chars().take(200).collect();
+            sd.auto_restart_max = sd.auto_restart_max.clamp(1, 20);
+            sd.auto_restart_window_min = sd.auto_restart_window_min.clamp(1, 1440);
+            db.settings.shutdown = sd;
+        }
+        if let Some(mut d) = b.schedule_defaults {
+            d.every_h = d.every_h.clamp(1, 168);
+            d.keep = d.keep.clamp(1, 100);
+            db.settings.schedule_defaults = d;
+        }
+        if let Some(d) = b.discord {
+            let cur = &mut db.settings.discord;
+            if let Some(url) = d.url {
+                cur.url = url.trim().to_string();
+                cur.last_test = None;
+            }
+            if let Some(l) = d.locale.filter(|l| l == "fr" || l == "en") {
+                cur.locale = l;
+            }
+            if let Some(ev) = d.events {
+                cur.events = ev;
+            }
+            cur.updated_at = Some(now());
+            cur.updated_by = Some(u.0.username.clone());
         }
         if let Some((user, token)) = creds {
             db.settings.factorio_username = user;
@@ -631,6 +1101,7 @@ async fn accounts_create(State(app): State<App>, u: User, Json(b): Json<NewAccou
     }
     let acc = Account { username: b.username, password_hash: auth::hash_password(&b.password)?, role: b.role, created_at: now() };
     app.update(|db| db.accounts.push(acc.clone()))?;
+    app.audit(Some(&u.0.username), "account.create", &acc.username, json!({ "role": auth::role_label(acc.role) }));
     Ok(Json(account_json(&acc)))
 }
 
@@ -640,7 +1111,8 @@ async fn accounts_delete(State(app): State<App>, u: User, Path(name): Path<Strin
         return Err(ApiError::bad("vous ne pouvez pas supprimer votre propre compte"));
     }
     app.update(|db| db.accounts.retain(|a| a.username != name))?;
-    app.sessions.lock().unwrap().retain(|_, s| s.username != name);
+    app.audit(Some(&u.0.username), "account.delete", &name, json!({}));
+    app.update(|db| db.sessions.retain(|_, s| s.username != name))?;
     Ok(Json(json!({})))
 }
 
@@ -670,6 +1142,16 @@ async fn jobs(State(app): State<App>, _u: User) -> Json<Value> {
 
 // ---------------------------------------------------------------- routeur
 
+/// Journalise les requêtes de l'API qui finissent en erreur serveur.
+async fn log_errors(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let what = format!("{} {}", req.method(), req.uri().path());
+    let resp = next.run(req).await;
+    if resp.status().is_server_error() {
+        tracing::error!("{what} -> {}", resp.status());
+    }
+    resp
+}
+
 pub fn router(app: App) -> Router {
     let upload_limit = DefaultBodyLimit::max(4 << 30);
     let api = Router::new()
@@ -691,6 +1173,17 @@ pub fn router(app: App) -> Router {
         .route("/saves/{id}/download", get(save_download))
         .route("/saves/{id}/autosaves/{file}", get(autosave_download))
         .route("/saves/{id}/autosaves/{file}/restore", post(autosave_restore))
+        .route("/saves/{id}/autosaves/{file}/keep", post(copy_keep))
+        .route("/saves/{id}/copies", post(copy_now))
+        .route("/saves/{id}/copies/{file}", delete(copy_delete))
+        .route("/saves/{id}/schedule", axum::routing::put(schedule_put))
+        .route("/saves/{id}/replace", post(replace_upload).delete(replace_cancel).layer(upload_limit.clone()))
+        .route("/saves/{id}/replace/apply", post(replace_apply))
+        .route("/saves/{id}/mod-settings", get(mod_settings_download).post(mod_settings_upload).delete(mod_settings_delete))
+        .route("/saves/{id}/migrate", get(migrate_plan).post(migrate_run))
+        .route("/headless/branches/{branch}", axum::routing::put(branch_put))
+        .route("/headless/branches/{branch}/switch", post(branch_switch).delete(branch_switch_cancel))
+        .route("/settings/discord/test", post(discord_test))
         .route("/mods", post(mods_upload).layer(upload_limit))
         .route("/headless", get(headless_installed))
         .route("/headless/catalog", get(headless_catalog))
@@ -701,10 +1194,11 @@ pub fn router(app: App) -> Router {
         .route("/accounts/{name}", delete(accounts_delete))
         .route("/me/password", post(change_password))
         .route("/jobs", get(jobs))
+        .merge(crate::extra::routes())
         .fallback(|| async { ApiError::not_found("route") })
         .with_state(app.clone());
     let web = ServeDir::new(&app.cfg.web).fallback(ServeFile::new(app.cfg.web.join("index.html")));
-    Router::new().nest("/api", api).fallback_service(web)
+    Router::new().nest("/api", api.layer(axum::middleware::from_fn(log_errors))).fallback_service(web)
 }
 
 pub async fn serve(app: App) -> anyhow::Result<()> {

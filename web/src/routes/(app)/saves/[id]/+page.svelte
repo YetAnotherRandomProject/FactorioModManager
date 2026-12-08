@@ -6,6 +6,7 @@
 	télécharger, supprimer. Une save en `needs_mods` affiche l'assistant d'analyse en tête.
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import { page } from '$app/state';
 	import {
 		CircleArrowUp,
@@ -285,7 +286,8 @@
 		{:else if tab === 'settings'}
 			<div class="grid-2">
 				<ModSettingsPanel {save} />
-				<OverridePanel {save} />
+				<!-- Surcharge réglage par réglage : pas encore gérée par le serveur. -->
+				{#if !mode.live}<OverridePanel {save} />{/if}
 			</div>
 		{:else if tab === 'files'}
 			<SaveFilesTab {save} bind:restoreId bind:saveNowOpen />

@@ -4,6 +4,7 @@
 	boîte d'aperçu du pack). Rien n'est jamais appliqué automatiquement.
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import {
 		BellRing,
 		Boxes,
@@ -119,7 +120,7 @@
 	<PageHeader title={tm('updates.title')} description={tm('updates.description')} icon={BellRing}>
 		{#snippet meta()}
 			<Badge status="neutral" icon={CalendarClock}>{tm('updates.lastCheck', { when: formatRelative(packs.lastCheckAt, clock.now) })}</Badge>
-			<Badge status="neutral">{tm('updates.nextCheck', { time: SERVER.nightlyCheckAt, tz: SERVER.timezone })}</Badge>
+			{#if !mode.live}<Badge status="neutral">{tm('updates.nextCheck', { time: SERVER.nightlyCheckAt, tz: SERVER.timezone })}</Badge>{/if}
 		{/snippet}
 		{#snippet actions()}
 			{#if canEdit}

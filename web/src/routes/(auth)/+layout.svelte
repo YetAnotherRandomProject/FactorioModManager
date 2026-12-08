@@ -2,7 +2,6 @@
 <script lang="ts">
 	import type { LayoutProps } from './$types';
 	import { i18n, setLocale, t, type Locale } from '#lib/i18n/index.ts';
-	import { SERVER } from '#lib/mock/core.ts';
 	import { Segmented } from '#lib/ui/index.ts';
 
 	let { children }: LayoutProps = $props();
@@ -26,7 +25,6 @@
 			<span class="logo" aria-hidden="true"></span>
 			<div>
 				<p class="app">{t('common.app.fullName')}</p>
-				<p class="server">{SERVER.name}</p>
 			</div>
 		</div>
 		{@render children()}
@@ -84,11 +82,5 @@
 	.app {
 		font-size: var(--fs-sm);
 		color: var(--c-text-muted);
-	}
-
-	.server {
-		font-size: var(--fs-xl);
-		font-weight: 700;
-		color: var(--c-heading);
 	}
 </style>

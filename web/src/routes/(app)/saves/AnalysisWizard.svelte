@@ -25,7 +25,8 @@
 	} from '@lucide/svelte';
 	import { formatBytes, shortHash, t } from '#lib/i18n/index.ts';
 	import { jobs } from '#lib/mock/jobs.svelte.ts';
-	import { modFile } from '#lib/mock/core.ts';
+	import { SERVER, modFile } from '#lib/mock/core.ts';
+	import { mode } from '#lib/api/mode.ts';
 	import { saves, type ResolutionRow, type SettingsChoice } from '#lib/mock/saves.svelte.ts';
 	import { BLOCKING, dlcIssues, licenseOf, modDependencies, startupSettings } from '#lib/mock/saves.ts';
 	import { session } from '#lib/mock/session.svelte.ts';
@@ -79,6 +80,19 @@
 
 	const save = $derived(saves.get(saveId));
 	const rows = $derived(saves.rowsFor(saveId));
+	const failedCount = $derived(rows.filter((r) => r.downloadFailed).length);
+	let retryClicked = $state(false);
+	const retryingAll = $derived(retryClicked && failedCount > 0);
+	$effect(() => {
+		if (failedCount === 0) retryClicked = false;
+	});
+
+	function retryAll() {
+		if (retryingAll) return;
+		retryClicked = true;
+		saves.retryDownload(saveId, '');
+		setTimeout(() => (retryClicked = false), 8000);
+	}
 	const pack = $derived(saves.pack(save?.packId));
 	const analysis = $derived(saves.analysisOf(saveId));
 	const canManage = $derived(session.can('game.manage'));
@@ -363,6 +377,22 @@
 			<Alert kind="info" compact>{t('saves.wizard.readOnly')}</Alert>
 		{/if}
 
+		{#if canManage && failedCount}
+			{#if mode.live && !SERVER.credentials.portal.configured}
+				<Alert kind="warn" compact>
+					{t('saves.wizard.noCredentials')}
+					{#snippet actions()}
+						<Button size="sm" href="/settings?tab=credentials">{t('saves.wizard.setCredentials')}</Button>
+					{/snippet}
+				</Alert>
+			{/if}
+			<div class="retry-all">
+				<Button icon={RefreshCw} loading={retryingAll} disabled={retryingAll} onclick={retryAll}>
+					{retryingAll ? t('saves.wizard.retrying') : t('saves.wizard.retryAll')}
+				</Button>
+			</div>
+		{/if}
+
 		<Table {columns} {rows} rowKey={(r) => r.name} {rowClass} emptyText={t('saves.wizard.empty')} />
 
 		<p class="dim small legend">{t('saves.wizard.legend')}</p>
@@ -467,6 +497,11 @@
 {/if}
 
 <style>
+	.retry-all {
+		display: flex;
+		justify-content: flex-end;
+	}
+
 	.summary {
 		display: flex;
 		align-items: center;

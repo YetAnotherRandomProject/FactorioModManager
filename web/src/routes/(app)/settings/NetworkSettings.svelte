@@ -18,6 +18,7 @@
 		type TlsMode
 	} from '#lib/mock/parametres-comptes.ts';
 	import { session } from '#lib/mock/session.svelte.ts';
+	import { mode } from '#lib/api/mode.ts';
 	import { Alert, Badge, Button, CodeBlock, Panel, Segmented, Spinner, Table, TextInput, Toggle, toast } from '#lib/ui/index.ts';
 	import type { Column } from '#lib/ui/types.ts';
 	import SaveBar from './SaveBar.svelte';
@@ -174,18 +175,19 @@
 					error={errors.url}
 					disabled={!canManage}
 				/>
-				{#if isHttp}
+				{#if isHttp && !mode.live}
 					<Alert kind="warn" compact title={t(`${P}.url.httpTitle`)}>{t(`${P}.url.httpText`)}</Alert>
-				{:else if !errors.url}
+				{:else if !errors.url && !isHttp}
 					<p class="ok small"><Lock size={12} aria-hidden="true" /> {t(`${P}.url.httpsOk`)}</p>
 				{/if}
 				<div class="row-fields">
 					<TextInput label={t(`${P}.url.gameHost`)} mono bind:value={draft.gameHost} hint={t(`${P}.url.gameHostHint`)} disabled={!canManage} />
-					<TextInput label={t(`${P}.url.gamePort`)} mono value={String(draft.gamePort)} readonly hint={t(`${P}.url.gamePortHint`)} />
+					<TextInput label={t(`${P}.url.gamePort`)} mono value={String(draft.gamePort)} readonly hint={mode.live ? undefined : t(`${P}.url.gamePortHint`)} />
 				</div>
 			</div>
 		</Panel>
 
+		{#if !mode.live}
 		<Panel title={t(`${P}.tls.title`)} icon={ShieldCheck}>
 			<div class="stack">
 				<Segmented options={tlsOptions} bind:value={draft.tlsMode} label={t(`${P}.tls.title`)} />
@@ -225,8 +227,20 @@
 				{/if}
 			</div>
 		</Panel>
+		{:else}
+		<Panel title={t(`${P}.tls.title`)} icon={ShieldCheck}>
+			<div class="stack">
+				<p class="dim small">{t(`${P}.tls.hints.off`)}</p>
+				<div class="grid-2 tight">
+					<CodeBlock title="Caddyfile" code={caddy} />
+					<CodeBlock title="nginx" code={nginx} />
+				</div>
+			</div>
+		</Panel>
+		{/if}
 	</div>
 
+	{#if !mode.live}
 	<Panel title={t(`${P}.listeners.title`)} icon={Network} subtitle={t(`${P}.listeners.subtitle`)} inset>
 		<Table columns={listenerColumns} rows={listeners} rowKey={(r) => r.id} />
 		{#snippet footer()}
@@ -240,6 +254,7 @@
 			</div>
 		{/snippet}
 	</Panel>
+	{/if}
 
 	<div class="grid-2">
 		<Panel title={t(`${P}.distribution.title`)} icon={Share2}>
@@ -252,6 +267,7 @@
 			{/snippet}
 			<div class="stack">
 				<Alert kind="info" compact>{t(`${P}.distribution.onlyRunning`)}</Alert>
+				{#if !mode.live}
 				<Toggle
 					bind:checked={draft.publishInMatchmaking}
 					label={t(`${P}.distribution.publish`)}
@@ -273,6 +289,7 @@
 						<code>description: "…\n{links.descriptionLine}"</code>
 					</div>
 				{/if}
+				{/if}
 				<p class="dim small">
 					{t(`${P}.distribution.licenses`)}
 					<a href="/mods">{t(`${P}.distribution.licensesLink`)}</a>
@@ -283,13 +300,19 @@
 		<Panel title={t(`${P}.links.title`)} icon={Link2} subtitle={t(`${P}.links.subtitle`)}>
 			<div class="links">
 				{@render linkRow(t(`${P}.links.full`), links.full, t(`${P}.links.fullHint`))}
-				{@render linkRow(t(`${P}.links.short`), links.short, t(`${P}.links.shortHint`))}
-				{@render linkRow(t(`${P}.links.page`), links.page, t(`${P}.links.pageHint`))}
-				{@render linkRow(t(`${P}.links.wellKnown`), links.wellKnown)}
+				{#if mode.live}
+					{@render linkRow(t(`${P}.links.manifest`), links.manifest, t(`${P}.links.manifestHint`))}
+					{@render linkRow(t(`${P}.links.game`), links.game, t(`${P}.links.gameHint`))}
+				{:else}
+					{@render linkRow(t(`${P}.links.short`), links.short, t(`${P}.links.shortHint`))}
+					{@render linkRow(t(`${P}.links.page`), links.page, t(`${P}.links.pageHint`))}
+					{@render linkRow(t(`${P}.links.wellKnown`), links.wellKnown)}
+				{/if}
 			</div>
 		</Panel>
 	</div>
 
+	{#if !mode.live}
 	<Panel title={t(`${P}.check.title`)} icon={Radar} subtitle={t(`${P}.check.subtitle`)}>
 		{#snippet actions()}
 			<Button variant="primary" icon={Radar} loading={checking} onclick={runChecks}>{t(`${P}.check.run`)}</Button>
@@ -314,6 +337,7 @@
 			</ul>
 		{/if}
 	</Panel>
+	{/if}
 
 	{#if canManage}
 		<SaveBar {dirty} {saving} blocked={!valid} note={dirty && !valid ? t('parametres-comptes.settings.saveBar.invalid') : undefined} onsave={save} onreset={reset} />

@@ -2,7 +2,7 @@
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -117,6 +117,99 @@ pub struct Settings {
     pub factorio_username: String,
     pub factorio_token: String,
     pub game: GameSettings,
+    /// URL publique du manager donnée aux joueurs ("" = adresse vue par le navigateur).
+    pub public_url: String,
+    /// Adresse du serveur de jeu donnée aux joueurs ("" = hôte de l'URL publique).
+    pub game_host: String,
+    /// Préférences par branche du headless ("2.1" -> version figée, canal).
+    pub branches: BTreeMap<String, BranchPref>,
+    /// Mods jamais distribués par le modpack public ("nom@version").
+    pub private_mods: std::collections::BTreeSet<String>,
+    /// Licences acceptées par un admin ("nom@version").
+    pub license_acks: std::collections::BTreeSet<String>,
+    pub discord: Discord,
+    pub shutdown: Shutdown,
+    /// Planification appliquée aux nouvelles saves (import, nouvelle partie).
+    pub schedule_defaults: ScheduleDefaults,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BranchPref {
+    pub pinned: Option<String>,
+    pub experimental: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Discord {
+    /// URL complète du webhook (jamais renvoyée telle quelle à l'interface).
+    pub url: String,
+    pub locale: String,
+    /// Événements activés (start, stop, crash, players, backup_failed, backup_ok, headless…).
+    pub events: BTreeMap<String, bool>,
+    pub last_test: Option<(u64, bool, String)>,
+    pub updated_at: Option<u64>,
+    pub updated_by: Option<String>,
+}
+
+impl Default for Discord {
+    fn default() -> Self {
+        let events = ["start", "stop", "crash", "backup_failed", "migration_done", "headless"]
+            .iter()
+            .map(|e| (e.to_string(), true))
+            .chain(["players", "backup_ok", "updates", "mod_vanished"].iter().map(|e| (e.to_string(), false)))
+            .collect();
+        Discord { url: String::new(), locale: "fr".into(), events, last_test: None, updated_at: None, updated_by: None }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Shutdown {
+    /// Attente après SIGINT avant SIGKILL.
+    pub stop_timeout_s: u32,
+    /// Compte à rebours proposé par défaut pour un arrêt ou un redémarrage.
+    pub default_delay_s: u32,
+    pub default_message: String,
+    /// Relance automatique après un plantage.
+    pub auto_restart: bool,
+    pub auto_restart_max: u32,
+    pub auto_restart_window_min: u32,
+}
+
+impl Default for Shutdown {
+    fn default() -> Self {
+        Shutdown { stop_timeout_s: 180, default_delay_s: 0, default_message: String::new(), auto_restart: true, auto_restart_max: 3, auto_restart_window_min: 30 }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ScheduleDefaults {
+    pub enabled_for_new_saves: bool,
+    pub every_h: u32,
+    pub keep: u32,
+}
+
+impl Default for ScheduleDefaults {
+    fn default() -> Self {
+        ScheduleDefaults { enabled_for_new_saves: false, every_h: 6, keep: 10 }
+    }
+}
+
+impl ScheduleDefaults {
+    /// Planification d'une nouvelle save (None si désactivée par défaut).
+    pub fn for_new_save(&self) -> Option<Schedule> {
+        self.enabled_for_new_saves.then(|| Schedule {
+            enabled: true,
+            mode: "interval".into(),
+            every_h: self.every_h.max(1),
+            hours: vec![4, 16],
+            keep: self.keep.max(1),
+            tz_offset_min: 0,
+        })
+    }
 }
 
 /// État d'un mod requis par une save.
@@ -150,6 +243,16 @@ pub struct SaveMod {
     pub suggestion: Option<String>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub message: String,
+    /// Désactivé par l'admin : ni lié ni chargé (pour un DLC : désactivé dans la partie).
+    #[serde(default = "yes")]
+    pub enabled: bool,
+    /// Ajouté par l'admin (absent de l'en-tête de la save).
+    #[serde(default)]
+    pub added: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl SaveMod {
@@ -172,6 +275,42 @@ pub struct SaveRec {
     #[serde(default)]
     pub headless_version: Option<String>,
     pub mods: Vec<SaveMod>,
+    /// Nouvelle partie en cours de création (la carte n'existe pas encore).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub creating: bool,
+    /// Sauvegardes planifiées (absent : désactivées).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schedule: Option<Schedule>,
+    /// Infos des copies `fmm-*.zip` (note, auteur, conservée), par nom de fichier.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub files: BTreeMap<String, FileMeta>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Schedule {
+    pub enabled: bool,
+    /// `interval` (toutes les `every_h` heures) ou `hours` (aux heures listées).
+    pub mode: String,
+    pub every_h: u32,
+    pub hours: Vec<u32>,
+    /// Nombre de copies planifiées gardées (hors copies conservées).
+    pub keep: u32,
+    /// Décalage horaire du navigateur (minutes, UTC+1 = 60) pour le mode `hours`.
+    #[serde(default)]
+    pub tz_offset_min: i32,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct FileMeta {
+    /// Type des copies nommées librement (manual) ; sinon déduit du préfixe du fichier.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(default)]
+    pub note: String,
+    #[serde(default)]
+    pub by: Option<String>,
+    #[serde(default)]
+    pub kept: bool,
 }
 
 impl SaveRec {
@@ -179,7 +318,7 @@ impl SaveRec {
         branch_of(&self.game_version)
     }
     pub fn ready(&self) -> bool {
-        self.mods.iter().all(|m| matches!(m.status, ModStatus::Builtin | ModStatus::Present))
+        !self.creating && self.mods.iter().filter(|m| m.enabled).all(|m| matches!(m.status, ModStatus::Builtin | ModStatus::Present))
     }
 }
 
@@ -194,16 +333,80 @@ pub struct Db {
     pub accounts: Vec<Account>,
     pub settings: Settings,
     pub saves: Vec<SaveRec>,
+    /// Sessions ouvertes : SHA-256 du jeton -> session (survivent aux redémarrages).
+    pub sessions: BTreeMap<String, Session>,
+    /// Journal des actions (les plus récentes à la fin).
+    pub audit: Vec<AuditEntry>,
+    /// Joueurs vus sur le serveur.
+    pub players: BTreeMap<String, PlayerRec>,
+    pub lists: PlayerLists,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Session {
     pub username: String,
+    #[serde(default)]
+    pub created_at: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AuditEntry {
+    pub id: u64,
+    pub at: u64,
+    /// Compte à l'origine de l'action (None : le serveur lui-même).
+    pub user: Option<String>,
+    pub action: String,
+    pub target: String,
+    #[serde(default)]
+    pub details: serde_json::Value,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PlayerRec {
+    pub first_seen: u64,
+    pub last_seen: u64,
+    pub sessions: u32,
+    /// Secondes de jeu cumulées.
+    pub playtime: u64,
+    /// Début de la session en cours.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub joined_at: Option<u64>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Ban {
+    pub username: String,
+    #[serde(default)]
+    pub reason: String,
+    #[serde(default)]
+    pub at: u64,
+    #[serde(default)]
+    pub by: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Listed {
+    pub username: String,
+    #[serde(default)]
+    pub at: u64,
+    #[serde(default)]
+    pub by: Option<String>,
+}
+
+/// Listes de joueurs écrites dans server-adminlist.json, server-banlist.json et server-whitelist.json.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PlayerLists {
+    pub admins: Vec<Listed>,
+    pub bans: Vec<Ban>,
+    pub whitelist: Vec<Listed>,
+    pub whitelist_enabled: bool,
 }
 
 pub struct Inner {
     pub cfg: Config,
     db: Mutex<Db>,
-    pub sessions: Mutex<HashMap<String, Session>>,
     pub setup_token: Mutex<Option<String>>,
     pub game: Game,
     pub jobs: Jobs,
@@ -233,7 +436,6 @@ pub fn load(cfg: Config) -> Result<App> {
         Ok(Arc::new(Inner {
             cfg,
             db: Mutex::new(db),
-            sessions: Mutex::new(HashMap::new()),
             setup_token: Mutex::new(setup_token),
             game: Game::new(),
             jobs: Jobs::default(),
@@ -252,6 +454,18 @@ impl Inner {
         let out = f(&mut db);
         write_atomic(&self.cfg.data.join("state.json"), &serde_json::to_vec_pretty(&*db)?)?;
         Ok(out)
+    }
+
+    /// Ajoute une entrée au journal (2000 au plus).
+    pub fn audit(&self, user: Option<&str>, action: &str, target: impl Into<String>, details: serde_json::Value) {
+        let _ = self.update(|db| {
+            let id = db.audit.last().map(|e| e.id + 1).unwrap_or(1);
+            db.audit.push(AuditEntry { id, at: now(), user: user.map(str::to_string), action: action.into(), target: target.into(), details });
+            let len = db.audit.len();
+            if len > 2000 {
+                db.audit.drain(..len - 2000);
+            }
+        });
     }
 
     pub fn save_dir(&self, id: &str) -> PathBuf {

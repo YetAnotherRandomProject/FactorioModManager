@@ -5,13 +5,14 @@
 	quelconque : une vieille save 1.1 ou 0.17 se lance sur le headless de sa branche.
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import { ArrowRightLeft, ArrowUpCircle, Clock, Download, GitBranch, HardDrive, Library, Pin, RefreshCw, Server, ShieldCheck, Trash2, Zap } from '@lucide/svelte';
 	import { tick } from 'svelte';
 	import { clock } from '#lib/clock.svelte.ts';
 	import { formatBytes, formatDate, formatRelative, t } from '#lib/i18n/index.ts';
 	import { SERVER } from '#lib/mock/core.ts';
 	import { server } from '#lib/mock/instance.svelte.ts';
-	import { DATA_FREE, RELEASES, compareVersions, releaseOf, versionKey, type SwitchPolicy } from '#lib/mock/partie-headless-copies.ts';
+	import { RELEASES, compareVersions, releaseOf, versionKey, type SwitchPolicy } from '#lib/mock/partie-headless-copies.ts';
 	import { session } from '#lib/mock/session.svelte.ts';
 	import type { HeadlessInstall } from '#lib/mock/types.ts';
 	import {
@@ -173,11 +174,13 @@
 		{ label: t('partie-headless-copies.headless.host.arch'), value: `linux-${SERVER.arch === 'x64' ? 'x64 (linux64)' : 'arm64'}`, mono: true },
 		{ label: t('partie-headless-copies.headless.host.dir'), value: '/data/headless/', mono: true },
 		{ label: t('partie-headless-copies.headless.host.used'), value: formatBytes(totalSize) },
-		{ label: t('partie-headless-copies.headless.host.free'), value: formatBytes(DATA_FREE) },
+		{ label: t('partie-headless-copies.headless.host.free'), value: formatBytes(SERVER.disks.data.total - SERVER.disks.data.used) },
 		{ label: t('partie-headless-copies.headless.host.catalog'), value: t('partie-headless-copies.headless.host.catalogValue', { count: RELEASES.length, branches: publishedBranches }) },
 		{
 			label: t('partie-headless-copies.headless.host.lastCheck'),
-			value: `${formatRelative(headless.checkedAt, clock.now)} · ${t('partie-headless-copies.headless.host.nightly', { time: SERVER.nightlyCheckAt })}`
+			value: mode.live
+				? formatRelative(headless.checkedAt, clock.now)
+				: `${formatRelative(headless.checkedAt, clock.now)} · ${t('partie-headless-copies.headless.host.nightly', { time: SERVER.nightlyCheckAt })}`
 		}
 	]);
 </script>

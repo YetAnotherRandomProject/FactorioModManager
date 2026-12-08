@@ -5,6 +5,8 @@
 	remplacement dans les packs. Sert aussi à convertir un fichier envoyé en mod patché.
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
+	import { uploadModFile } from '#lib/api/live.svelte.ts';
 	import { untrack } from 'svelte';
 	import {
 		CircleCheck,
@@ -162,7 +164,11 @@
 		};
 	}
 
+	/** Fichier choisi (envoyé tel quel au serveur en mode connecté). */
+	let lastFile: File | null = null;
+
 	function fromFile(file: File): Candidate {
+		lastFile = file;
 		const parsed = parseZipName(file.name);
 		const base = {
 			fileName: file.name,
@@ -293,7 +299,12 @@
 				progress = Math.round(((i + k / 6) / steps.length) * 100);
 			}
 		}
-		const file = repository.add({
+		const uploaded = mode.live && lastFile ? await uploadModFile(lastFile, patch ? version : null) : null;
+		if (mode.live && !uploaded) {
+			step = 'decide';
+			return;
+		}
+		const file = uploaded ?? repository.add({
 			name: c.name,
 			title: c.title,
 			author: c.author,
