@@ -2,6 +2,7 @@
 //! sauvegardes, client du portail de mods, dépôt de mods.
 
 pub mod changelog;
+pub mod manager;
 pub mod portal;
 pub mod savefile;
 pub mod store;

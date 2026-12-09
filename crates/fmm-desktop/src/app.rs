@@ -17,7 +17,8 @@ use crate::instance;
 use crate::journal;
 use crate::modpack::{self, Conflict, Modpack, PackEntry, PackSync, Resolution, State, SyncRole};
 use crate::portal::{self, ModListEntry, Portal, Release};
-use crate::server::{self, ServerInfo};
+use crate::server::{self, ManagerSource, ServerInfo};
+use fmm_core::manager::{self, ManifestMod};
 use crate::store::{self, AddMode, Index, Store};
 use crate::sync::{self, SyncPlan};
 use crate::transfer;
@@ -133,12 +134,15 @@ enum Confirm {
         /// Zips du dossier mods/ à ajouter au dépôt.
         imports: Vec<PathBuf>,
     },
-    /// Nouveau modpack reprenant les mods d'un serveur multijoueur.
-    ServerPack(ServerInfo),
+    /// Lien `fmm://join` : rejoindre un serveur manager (adresse de base), avant toute requête.
+    Join(String),
+    /// Nouveau modpack reprenant les mods d'un serveur multijoueur (téléchargements déjà
+    /// classés quand le serveur est un manager : ce sont ceux que l'utilisateur a acceptés).
+    ServerPack(ServerInfo, Option<ServerFetch>),
     /// Nouveau modpack reprenant les mods d'une sauvegarde (liée au modpack).
     SavePack(ServerInfo, PathBuf),
     /// Mise à jour d'un modpack lié à un serveur depuis la liste actuelle de ses mods.
-    ServerUpdate(ServerInfo, PackSync),
+    ServerUpdate(ServerInfo, PackSync, Option<ServerFetch>),
 }
 
 /// Vérification du chargement des mods en cours (instance isolée de Factorio).
@@ -1661,6 +1665,19 @@ fn download_jobs(
     jobs: Vec<(String, Release)>,
 ) -> Vec<String> {
     let Some((user, token)) = creds else { return vec![] };
+    let jobs: Vec<(String, String, Release)> = jobs.into_iter().map(|(n, r)| (n, r.version.clone(), r)).collect();
+    download_parallel(c, w, store, jobs, |rel, progress| portal.download(rel, &user, &token, downloads, progress))
+}
+
+/// Exécute des téléchargements (nom, version, tâche) en parallèle : `fetch` renvoie le zip
+/// téléchargé, ajouté ensuite au dépôt. Renvoie les mods en échec.
+fn download_parallel<J: Send>(
+    c: &Shared,
+    w: &Weak<AppWindow>,
+    store: &Store,
+    jobs: Vec<(String, String, J)>,
+    fetch: impl Fn(&J, &mut dyn FnMut(u64, u64)) -> Result<PathBuf> + Sync,
+) -> Vec<String> {
     let total = jobs.len();
     let queue = Mutex::new(jobs.into_iter());
     let done = AtomicUsize::new(0);
@@ -1668,16 +1685,15 @@ fn download_jobs(
     std::thread::scope(|s| {
         for _ in 0..PARALLEL_DOWNLOADS.min(total) {
             s.spawn(|| loop {
-                let Some((name, rel)) = queue.lock().unwrap().next() else { break };
+                let Some((name, version, job)) = queue.lock().unwrap().next() else { break };
                 let mut last = Instant::now();
-                let result = portal
-                    .download(&rel, &user, &token, downloads, |got, size| {
-                        if size > 0 && last.elapsed() >= Duration::from_millis(150) {
-                            last = Instant::now();
-                            post_mod_progress(w, c, &name, got as f32 / size as f32);
-                        }
-                    })
-                    .and_then(|path| store.add_file(&path, AddMode::Move));
+                let result = fetch(&job, &mut |got: u64, size: u64| {
+                    if size > 0 && last.elapsed() >= Duration::from_millis(150) {
+                        last = Instant::now();
+                        post_mod_progress(w, c, &name, got as f32 / size as f32);
+                    }
+                })
+                .and_then(|path| store.add_file(&path, AddMode::Move));
                 let icon = result.as_ref().ok().and_then(|info| store.icon(info));
                 {
                     let mut k = c.lock().unwrap();
@@ -1694,7 +1710,7 @@ fn download_jobs(
                             list.sort_by(|a, b| b.version.cmp(&a.version));
                         }
                         Err(e) => {
-                            journal::log(format!("Échec du téléchargement de {name} {} : {e:#}", rel.version));
+                            journal::log(format!("Échec du téléchargement de {name} {version} : {e:#}"));
                             failed.lock().unwrap().push(format!("{name} ({e})"));
                         }
                     }
@@ -3001,10 +3017,15 @@ fn toggle_pack(ui: &AppWindow, core: &Shared, id: &str, on: bool) {
 // Démarrage
 // ---------------------------------------------------------------------------
 
-pub fn run() -> Result<()> {
+pub fn run(link: Option<String>) -> Result<()> {
     let paths = Paths::new()?;
     let _instance = match instance::acquire(&paths.data)? {
         instance::Instance::Primary(file) => file,
+        // Lien fmm:// : transmis à l'instance déjà ouverte, qui demandera confirmation.
+        instance::Instance::Activated | instance::Instance::Running if link.is_some() => {
+            instance::post_link(&paths.data, link.as_deref().unwrap_or_default())?;
+            return Ok(());
+        }
         instance::Instance::Activated => return Ok(()),
         instance::Instance::Running => {
             rfd::MessageDialog::new()
@@ -3158,9 +3179,22 @@ pub fn run() -> Result<()> {
     let check_timer = slint::Timer::default();
     {
         let (c, w) = (core.clone(), ui.as_weak());
+        let data = c.lock().unwrap().paths.data.clone();
+        // Lien fmm:// passé au démarrage (ceux des instances suivantes arrivent par fichier).
+        if let Some(link) = link {
+            let (c, w) = (c.clone(), w.clone());
+            slint::Timer::single_shot(Duration::from_millis(300), move || {
+                if let Some(ui) = w.upgrade() {
+                    open_join(&ui, &c, &link);
+                }
+            });
+        }
         check_timer.start(slint::TimerMode::Repeated, Duration::from_secs(2), move || {
             if let Some(ui) = w.upgrade() {
                 status_tick(&ui, &c);
+                if let Some(link) = instance::take_link(&data) {
+                    open_join(&ui, &c, &link);
+                }
             }
         });
     }
@@ -4093,20 +4127,72 @@ fn query_server(c: &Shared, w: &Weak<AppWindow>, input: String) -> Result<String
         (k.credentials(), k.announced_version())
     };
     let info = server::query(&input, creds.as_ref(), game)?;
-    let (text, n) = {
+    let (mut text, n) = {
         let k = c.lock().unwrap();
-        server_pack_preview(&k, &info, &format!("Serveur : {}", info.address))
+        server_pack_preview(&k, &info, &server_source(&info))
+    };
+    // Manager : les sources de chaque téléchargement sont décidées et montrées maintenant.
+    let fetch = match &info.manager {
+        Some(src) => {
+            let mods: Vec<(String, Version)> = {
+                let k = c.lock().unwrap();
+                info.mods.iter().filter(|(n, _)| !is_builtin(n, &k.builtins)).cloned().collect()
+            };
+            let f = ServerFetch::plan(c, w, &mods, Some(src))?;
+            text.push_str(&f.describe());
+            Some(f)
+        }
+        None => None,
+    };
+    let ok = if fetch.as_ref().is_some_and(|f| !f.manager_jobs.is_empty()) {
+        "Créer et télécharger depuis le serveur"
+    } else {
+        "Créer le modpack"
     };
     let title = format!("Créer un modpack depuis « {} » ?", server_label(&info));
     let c2 = c.clone();
     let _ = w.upgrade_in_event_loop(move |ui| {
-        c2.lock().unwrap().confirm = Some(Confirm::ServerPack(info));
+        c2.lock().unwrap().confirm = Some(Confirm::ServerPack(info, fetch));
         ui.set_confirm_title(title.into());
         ui.set_confirm_text(text.into());
-        ui.set_confirm_ok("Créer le modpack".into());
+        ui.set_confirm_ok(ok.into());
         ui.set_confirm_visible(true);
     });
     Ok(format!("Serveur trouvé : {n} mod(s)."))
+}
+
+fn server_source(info: &ServerInfo) -> String {
+    match &info.manager {
+        Some(m) => format!("Serveur manager : {} ({})", manager::host_of(&m.base), m.base),
+        None => format!("Serveur : {}", info.address),
+    }
+}
+
+/// Confirmation d'un lien `fmm://join` : affiche l'hôte avant toute requête vers lui.
+fn open_join(ui: &AppWindow, core: &Shared, link: &str) {
+    let base = match manager::parse_join_url(link) {
+        Ok(b) => b,
+        Err(e) => {
+            journal::log(format!("Lien fmm:// refusé : {e:#}"));
+            ui.set_status(format!("Lien fmm:// refusé : {e:#}").into());
+            return;
+        }
+    };
+    let host = manager::host_of(&base).to_string();
+    journal::log(format!("Lien fmm:// reçu pour le serveur manager {base}"));
+    core.lock().unwrap().confirm = Some(Confirm::Join(base.clone()));
+    ui.set_confirm_title("Rejoindre un serveur manager ?".into());
+    ui.set_confirm_text(
+        format!(
+            "Un lien fmm:// demande de récupérer les mods de la partie hébergée par :\n\n    {host}\n    ({base})\n\n\
+             Rien n'est contacté ni téléchargé avant ta confirmation. L'app lira d'abord la liste des mods de ce \
+             serveur, puis te montrera ce qui sera téléchargé et d'où.\n\nN'accepte que si tu connais ce serveur."
+        )
+        .into(),
+    );
+    ui.set_confirm_ok("Lire la liste des mods".into());
+    ui.set_confirm_visible(true);
+    let _ = ui.show();
 }
 
 fn server_label(info: &ServerInfo) -> String {
@@ -4148,45 +4234,147 @@ fn server_pack_preview(k: &Core, info: &ServerInfo, source: &str) -> (String, us
 /// Téléchargements nécessaires pour avoir ces versions exactes dans le dépôt.
 struct ServerFetch {
     jobs: Vec<(String, Release)>,
-    /// Versions absentes du portail (« nom version »).
+    /// Zips servis par le serveur manager (modifiés ou hors portail), avec la raison.
+    manager_jobs: Vec<(ManifestMod, &'static str)>,
+    /// Adresse du manager, si le serveur en est un.
+    base: Option<String>,
+    /// Versions introuvables (« nom version »).
     unavailable: Vec<String>,
+    /// Versions du dépôt local différentes de celles du serveur (même version, autre SHA-1).
+    conflicts: Vec<String>,
     creds: Option<(String, String)>,
 }
 
+type Classified = (Vec<(String, Release)>, Vec<(ManifestMod, &'static str)>, Vec<String>);
+
+/// Source de chaque mod manquant : portail quand (nom, version) y existe avec le SHA-1 annoncé
+/// par le manager (ou sans manager), zip du manager s'il le sert (modifié ou hors portail),
+/// sinon introuvable.
+fn classify_missing(
+    missing: &[(String, Version)],
+    releases: &HashMap<String, Vec<Release>>,
+    src: Option<&ManagerSource>,
+) -> Classified {
+    let (mut jobs, mut manager_jobs, mut unavailable) = (Vec::new(), Vec::new(), Vec::new());
+    for (name, ver) in missing {
+        let rel = releases.get(name).and_then(|rs| rs.iter().find(|r| r.ver() == *ver));
+        let announced = src.and_then(|s| s.get(name)).filter(|m| m.version == *ver);
+        match (rel, announced) {
+            (Some(r), Some(m)) if !r.sha1.is_empty() && !r.sha1.eq_ignore_ascii_case(&m.sha1) => match &m.url {
+                Some(_) => manager_jobs.push((m.clone(), "modifié par rapport au portail")),
+                None => unavailable.push(format!("{name} {ver} (modifié, non distribué par le serveur)")),
+            },
+            (Some(r), m) => {
+                let mut r = r.clone();
+                // Le SHA-1 du manager sert de référence si le portail n'en donne pas.
+                if r.sha1.is_empty()
+                    && let Some(m) = m
+                {
+                    r.sha1 = m.sha1.clone();
+                }
+                jobs.push((name.clone(), r));
+            }
+            (None, Some(m)) if m.url.is_some() => manager_jobs.push((m.clone(), "absent du portail")),
+            _ => unavailable.push(format!("{name} {ver}")),
+        }
+    }
+    (jobs, manager_jobs, unavailable)
+}
+
 impl ServerFetch {
-    fn prepare(c: &Shared, w: &Weak<AppWindow>, mods: &[(String, Version)]) -> Result<ServerFetch> {
-        let (portal, index, creds) = {
+    /// Classe les mods manquants : portail quand (nom, version) y existe avec le même SHA-1 que
+    /// celui annoncé par le manager, sinon zip du manager (s'il le sert), sinon introuvable.
+    fn plan(c: &Shared, w: &Weak<AppWindow>, mods: &[(String, Version)], src: Option<&ManagerSource>) -> Result<ServerFetch> {
+        let (portal, index) = {
             let k = c.lock().unwrap();
-            (k.portal.clone(), k.index.clone(), k.credentials())
+            (k.portal.clone(), k.index.clone())
         };
-        let missing: Vec<&(String, Version)> = mods.iter().filter(|(n, v)| store::find(&index, n, v).is_none()).collect();
-        let mut jobs: Vec<(String, Release)> = Vec::new();
-        let mut unavailable: Vec<String> = Vec::new();
-        if !missing.is_empty() {
-            post_status(w, format!("Recherche de {} mod(s) sur le portail…", missing.len()));
-            let names: Vec<String> = missing.iter().map(|(n, _)| n.clone()).collect();
-            let releases = portal.releases_for(&names)?;
-            for (name, ver) in &missing {
-                match releases.get(name).and_then(|rs| rs.iter().find(|r| r.ver() == *ver)) {
-                    Some(r) => jobs.push((name.clone(), r.clone())),
-                    None => unavailable.push(format!("{name} {ver}")),
+        let announced = |n: &str, v: &Version| src.and_then(|s| s.get(n)).filter(|m| m.version == *v);
+        let mut missing: Vec<&(String, Version)> = Vec::new();
+        let mut conflicts = Vec::new();
+        for m in mods {
+            match store::find(&index, &m.0, &m.1) {
+                None => missing.push(m),
+                Some(local) => {
+                    if let Some(a) = announced(&m.0, &m.1)
+                        && manager::sha1_file(&local.path).ok().as_deref() != Some(a.sha1.as_str())
+                    {
+                        conflicts.push(format!("{} {}", m.0, m.1));
+                    }
                 }
             }
         }
-        let creds = if jobs.is_empty() {
-            None
-        } else {
-            Some(creds.ok_or_else(|| {
-                anyhow!("identifiants du portail introuvables : connecte-toi au portail dans Factorio ou renseigne-les dans Paramètres")
-            })?)
+        let mut f = ServerFetch {
+            jobs: Vec::new(),
+            manager_jobs: Vec::new(),
+            base: src.map(|s| s.base.clone()),
+            unavailable: Vec::new(),
+            conflicts,
+            creds: None,
         };
-        Ok(ServerFetch { jobs, unavailable, creds })
+        if missing.is_empty() {
+            return Ok(f);
+        }
+        post_status(w, format!("Recherche de {} mod(s) sur le portail…", missing.len()));
+        let names: Vec<String> = missing.iter().map(|(n, _)| n.clone()).collect();
+        let releases = portal.releases_for(&names)?;
+        let missing: Vec<(String, Version)> = missing.into_iter().cloned().collect();
+        (f.jobs, f.manager_jobs, f.unavailable) = classify_missing(&missing, &releases, src);
+        Ok(f)
+    }
+
+    /// Classe les téléchargements puis exige les identifiants du portail s'il en reste.
+    fn prepare(c: &Shared, w: &Weak<AppWindow>, mods: &[(String, Version)]) -> Result<ServerFetch> {
+        ServerFetch::plan(c, w, mods, None)?.with_creds(c)
+    }
+
+    fn with_creds(mut self, c: &Shared) -> Result<ServerFetch> {
+        if !self.jobs.is_empty() {
+            self.creds = Some(c.lock().unwrap().credentials().ok_or_else(|| {
+                anyhow!("identifiants du portail introuvables : connecte-toi au portail dans Factorio ou renseigne-les dans Paramètres")
+            })?);
+        }
+        Ok(self)
+    }
+
+    /// Détail des sources, ajouté à la confirmation.
+    fn describe(&self) -> String {
+        let mut s = String::new();
+        if !self.jobs.is_empty() {
+            s.push_str(&format!("\n{} mod(s) depuis le portail officiel (SHA-1 vérifié).", self.jobs.len()));
+        }
+        if let (false, Some(base)) = (self.manager_jobs.is_empty(), &self.base) {
+            s.push_str(&format!(
+                "\n\nATTENTION : {} mod(s) ne viennent pas du portail officiel et seront téléchargés depuis le serveur \
+                 manager {} (SHA-1 vérifié) :\n",
+                self.manager_jobs.len(),
+                manager::host_of(base)
+            ));
+            for (m, why) in &self.manager_jobs {
+                s.push_str(&format!("  ! {} {} — {why}\n", m.name, m.version));
+            }
+            s.push_str("Ne confirme que si tu fais confiance à ce serveur : ces mods exécutent du code dans le jeu.");
+        }
+        if !self.unavailable.is_empty() {
+            s.push_str(&format!("\n\nIntrouvables (ni portail ni serveur) : {}", self.unavailable.join(", ")));
+        }
+        if !self.conflicts.is_empty() {
+            s.push_str(&format!(
+                "\n\nVersion du dépôt différente de celle du serveur (même numéro, contenu différent), conservée : {}. \
+                 Supprime-la du dépôt puis réessaie pour prendre celle du serveur.",
+                self.conflicts.join(", ")
+            ));
+        }
+        s
     }
 
     /// Marque les téléchargements comme en attente (à appeler avec le verrou).
     fn mark_pending(&self, k: &mut Core) {
         for (n, rel) in &self.jobs {
             k.pending.insert(n.clone(), Pending { version: rel.version.clone(), title: n.clone(), progress: 0.0 });
+        }
+        for (m, _) in &self.manager_jobs {
+            k.pending.insert(m.name.clone(), Pending { version: m.version.to_string(), title: m.name.clone(), progress: 0.0 });
         }
     }
 
@@ -4196,8 +4384,15 @@ impl ServerFetch {
             let k = c.lock().unwrap();
             (k.portal.clone(), k.store.clone(), k.paths.downloads.clone())
         };
-        let n = self.jobs.len();
-        let failed = download_jobs(c, w, &portal, &store, &downloads, self.creds, self.jobs);
+        let n = self.jobs.len() + self.manager_jobs.len();
+        let mut failed = download_jobs(c, w, &portal, &store, &downloads, self.creds, self.jobs);
+        if let Some(base) = &self.base {
+            let jobs: Vec<(String, String, ManifestMod)> =
+                self.manager_jobs.into_iter().map(|(m, _)| (m.name.clone(), m.version.to_string(), m)).collect();
+            failed.extend(download_parallel(c, w, &store, jobs, |m, progress| {
+                manager::download(base, m, &downloads, progress)
+            }));
+        }
         if n > 0 {
             out.push_str(&format!(", {} téléchargé(s)", n - failed.len()));
         }
@@ -4205,7 +4400,10 @@ impl ServerFetch {
             out.push_str(&format!(" — échecs : {}", failed.join(", ")));
         }
         if !self.unavailable.is_empty() {
-            out.push_str(&format!(" — introuvables sur le portail : {}", self.unavailable.join(", ")));
+            out.push_str(&format!(" — introuvables : {}", self.unavailable.join(", ")));
+        }
+        if !self.conflicts.is_empty() {
+            out.push_str(&format!(" — version locale différente du serveur : {}", self.conflicts.join(", ")));
         }
         out + "."
     }
@@ -4232,7 +4430,7 @@ fn show_selected_pack(c: &Shared, w: &Weak<AppWindow>) {
 fn open_save_pack(c: &Shared, w: &Weak<AppWindow>, path: PathBuf) -> Result<String> {
     let save = savefile::read(&path)?;
     let label = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "Sauvegarde".into());
-    let info = ServerInfo { name: label.clone(), address: path.display().to_string(), game_version: Some(save.game_version), mods: save.mods };
+    let info = ServerInfo { name: label.clone(), address: path.display().to_string(), game_version: Some(save.game_version), mods: save.mods, manager: None };
     let mut k = c.lock().unwrap();
     let wanted: BTreeSet<(String, Version)> = info.mods.iter().filter(|(n, _)| !is_builtin(n, &k.builtins)).cloned().collect();
     // Différences entre la sauvegarde et chaque modpack (mods actifs, versions comprises).
@@ -4310,18 +4508,27 @@ fn save_mismatch(k: &Core, pack_id: &str, path: &Path) -> Option<String> {
     Some(msg + ". « Depuis une sauvegarde… » crée un modpack identique.")
 }
 
-fn create_server_pack(c: &Shared, w: &Weak<AppWindow>, info: ServerInfo) -> Result<String> {
-    create_pack_from(c, w, info, None)
+fn create_server_pack(c: &Shared, w: &Weak<AppWindow>, info: ServerInfo, fetch: Option<ServerFetch>) -> Result<String> {
+    create_pack_from(c, w, info, None, fetch)
 }
 
 /// Nouveau modpack aux versions exactes d'un serveur ou d'une sauvegarde (`save`).
-fn create_pack_from(c: &Shared, w: &Weak<AppWindow>, info: ServerInfo, save: Option<PathBuf>) -> Result<String> {
+fn create_pack_from(
+    c: &Shared,
+    w: &Weak<AppWindow>,
+    info: ServerInfo,
+    save: Option<PathBuf>,
+    planned: Option<ServerFetch>,
+) -> Result<String> {
     let (builtins, feat_version) = {
         let k = c.lock().unwrap();
         (k.builtins.clone(), k.config.feat_factorio_version)
     };
     let mods: Vec<(String, Version)> = info.mods.iter().filter(|(n, _)| !is_builtin(n, &builtins)).cloned().collect();
-    let fetch = ServerFetch::prepare(c, w, &mods)?;
+    let fetch = match planned {
+        Some(f) => f.with_creds(c)?,
+        None => ServerFetch::prepare(c, w, &mods)?,
+    };
 
     let name = server_label(&info);
     {
@@ -4333,7 +4540,10 @@ fn create_pack_from(c: &Shared, w: &Weak<AppWindow>, info: ServerInfo, save: Opt
                 p.saves.push(path.clone());
             }
             None => {
-                p.description = format!("Mods du serveur {}", info.address);
+                p.description = match &info.manager {
+                    Some(_) => format!("Mods du serveur manager {}", info.address),
+                    None => format!("Mods du serveur {}", info.address),
+                };
                 p.server = Some(info.address.clone());
             }
         }
@@ -4378,7 +4588,7 @@ fn query_server_update(c: &Shared, w: &Weak<AppWindow>, pack_id: String) -> Resu
     let wanted: Vec<(String, Version)> =
         change.add.iter().cloned().chain(change.update.iter().map(|(n, _, v)| (n.clone(), *v))).collect();
     let to_download = wanted.iter().filter(|(n, v)| store::find(&k.index, n, v).is_none()).count();
-    let mut text = format!("Serveur : {address}");
+    let mut text = server_source(&info);
     if let Some(v) = &info.game_version {
         text.push_str(&format!("\nVersion du jeu : {v}"));
         if let Some(local) = &k.game_version
@@ -4392,26 +4602,48 @@ fn query_server_update(c: &Shared, w: &Weak<AppWindow>, pack_id: String) -> Resu
     if to_download > 0 {
         text.push_str(&format!("\n{to_download} mod(s) à télécharger."));
     }
-    text.push_str("\nLes mods actuels resteront récupérables avec « Revenir à l'état d'avant… ».");
     let title = format!("Mettre à jour « {} » depuis le serveur ?", pack.name);
     let n = change.count();
     drop(k);
+    let fetch = match &info.manager {
+        Some(src) => {
+            let f = ServerFetch::plan(c, w, &wanted, Some(src))?;
+            text.push_str(&f.describe());
+            Some(f)
+        }
+        None => None,
+    };
+    text.push_str("\nLes mods actuels resteront récupérables avec « Revenir à l'état d'avant… ».");
+    let ok = if fetch.as_ref().is_some_and(|f| !f.manager_jobs.is_empty()) {
+        "Mettre à jour et télécharger depuis le serveur"
+    } else {
+        "Mettre à jour"
+    };
     let c2 = c.clone();
     let _ = w.upgrade_in_event_loop(move |ui| {
-        c2.lock().unwrap().confirm = Some(Confirm::ServerUpdate(info, change));
+        c2.lock().unwrap().confirm = Some(Confirm::ServerUpdate(info, change, fetch));
         ui.set_confirm_title(title.into());
         ui.set_confirm_text(text.into());
-        ui.set_confirm_ok("Mettre à jour".into());
+        ui.set_confirm_ok(ok.into());
         ui.set_confirm_visible(true);
     });
     Ok(format!("Serveur interrogé : {n} modification(s) proposée(s)."))
 }
 
 /// Applique les mods actuels du serveur au modpack lié, en téléchargeant les versions manquantes.
-fn apply_server_update(c: &Shared, w: &Weak<AppWindow>, info: ServerInfo, change: PackSync) -> Result<String> {
+fn apply_server_update(
+    c: &Shared,
+    w: &Weak<AppWindow>,
+    info: ServerInfo,
+    change: PackSync,
+    planned: Option<ServerFetch>,
+) -> Result<String> {
     let wanted: Vec<(String, Version)> =
         change.add.iter().cloned().chain(change.update.iter().map(|(n, _, v)| (n.clone(), *v))).collect();
-    let fetch = ServerFetch::prepare(c, w, &wanted)?;
+    let fetch = match planned {
+        Some(f) => f.with_creds(c)?,
+        None => ServerFetch::prepare(c, w, &wanted)?,
+    };
     let name = {
         let mut k = c.lock().unwrap();
         let feat_version = k.config.feat_factorio_version;
@@ -4514,15 +4746,21 @@ fn wire_dialogs(ui: &AppWindow, core: &Shared) {
                     apply_pack_sync(c, w, target, roles, changes, imports)
                 });
             }
-            Some(Confirm::ServerPack(info)) => {
-                task(&ui, &c, "Création du modpack du serveur…", move |c, w| create_server_pack(c, w, info));
+            Some(Confirm::Join(base)) => {
+                let host = manager::host_of(&base).to_string();
+                task(&ui, &c, &format!("Interrogation du serveur manager {host}…"), move |c, w| query_server(c, w, base));
+            }
+            Some(Confirm::ServerPack(info, fetch)) => {
+                task(&ui, &c, "Création du modpack du serveur…", move |c, w| create_server_pack(c, w, info, fetch));
             }
             Some(Confirm::SavePack(info, path)) => {
-                task(&ui, &c, "Création du modpack de la sauvegarde…", move |c, w| create_pack_from(c, w, info, Some(path)));
+                task(&ui, &c, "Création du modpack de la sauvegarde…", move |c, w| {
+                    create_pack_from(c, w, info, Some(path), None)
+                });
             }
-            Some(Confirm::ServerUpdate(info, change)) => {
+            Some(Confirm::ServerUpdate(info, change, fetch)) => {
                 task(&ui, &c, "Mise à jour du modpack depuis le serveur…", move |c, w| {
-                    apply_server_update(c, w, info, change)
+                    apply_server_update(c, w, info, change, fetch)
                 });
             }
             Some(Confirm::CleanRepo(list)) => {
@@ -4925,6 +5163,85 @@ fn wire_settings(ui: &AppWindow, core: &Shared) {
 #[cfg(test)]
 mod tests {
     use super::{library_match, library_rank};
+
+    mod manager_sources {
+        use super::super::*;
+
+        fn rel(v: &str, sha1: &str) -> Release {
+            serde_json::from_value(serde_json::json!({
+                "download_url": "/download/x", "file_name": "x.zip", "version": v, "sha1": sha1
+            }))
+            .unwrap()
+        }
+
+        fn mm(name: &str, v: Version, sha1: &str, url: bool) -> ManifestMod {
+            ManifestMod {
+                name: name.into(),
+                version: v,
+                sha1: sha1.into(),
+                size: 1,
+                url: url.then(|| format!("/api/public/mods/{name}_{v}.zip")),
+            }
+        }
+
+        #[test]
+        fn classify() {
+            let (a, b) = ("a".repeat(40), "b".repeat(40));
+            let v = Version(1, 0, 0);
+            let releases: HashMap<String, Vec<Release>> = [
+                ("same".to_string(), vec![rel("1.0.0", &a)]),
+                ("patched".to_string(), vec![rel("1.0.0", &a)]),
+                ("patched-private".to_string(), vec![rel("1.0.0", &a)]),
+                ("nosha".to_string(), vec![rel("1.0.0", "")]),
+            ]
+            .into();
+            let src = ManagerSource {
+                base: "http://h".into(),
+                mods: vec![
+                    mm("same", v, &a, true),
+                    mm("patched", v, &b, true),
+                    mm("patched-private", v, &b, false),
+                    mm("nosha", v, &b, true),
+                    mm("custom", v, &b, true),
+                    mm("custom-private", v, &b, false),
+                ],
+            };
+            let names = ["same", "patched", "patched-private", "nosha", "custom", "custom-private", "nowhere"];
+            let missing: Vec<(String, Version)> = names.iter().map(|n| (n.to_string(), v)).collect();
+            let (jobs, mgr, unavailable) = classify_missing(&missing, &releases, Some(&src));
+            let jobs: Vec<(&str, &str)> = jobs.iter().map(|(n, r)| (n.as_str(), r.sha1.as_str())).collect();
+            assert_eq!(jobs, vec![("same", a.as_str()), ("nosha", b.as_str())]);
+            let mgr: Vec<&str> = mgr.iter().map(|(m, _)| m.name.as_str()).collect();
+            assert_eq!(mgr, vec!["patched", "custom"]);
+            assert_eq!(unavailable.len(), 3);
+
+            // Sans manager : le portail, sinon introuvable ; jamais de téléchargement du manager.
+            let (jobs, mgr, unavailable) = classify_missing(&missing, &releases, None);
+            assert_eq!(jobs.len(), 4);
+            assert!(mgr.is_empty());
+            assert_eq!(unavailable.len(), 3);
+        }
+
+        /// Avec le fmm-server de test (mods factices, voir `server::live_manager`) et le portail public.
+        #[test]
+        #[ignore]
+        fn live_classify() {
+            let base = std::env::var("FMM_MANAGER").unwrap_or_else(|_| "http://localhost:18080".into());
+            let info = server::query(&base, None, None).unwrap();
+            let src = info.manager.clone().unwrap();
+            let missing: Vec<(String, Version)> = src.mods.iter().map(|m| (m.name.clone(), m.version)).collect();
+            let dir = std::env::temp_dir().join(format!("fmm-live-classify-{}", std::process::id()));
+            let portal = Portal::new(dir.clone()).unwrap();
+            let names: Vec<String> = missing.iter().map(|(n, _)| n.clone()).collect();
+            let releases = portal.releases_for(&names).unwrap();
+            let (jobs, mgr, unavailable) = classify_missing(&missing, &releases, Some(&src));
+            for (m, why) in &mgr {
+                println!("manager : {} {} — {why}", m.name, m.version);
+            }
+            println!("portail : {:?}, introuvables : {unavailable:?}", jobs.iter().map(|(n, _)| n).collect::<Vec<_>>());
+            let _ = fs::remove_dir_all(&dir);
+        }
+    }
 
     #[test]
     fn library_match_hints() {
