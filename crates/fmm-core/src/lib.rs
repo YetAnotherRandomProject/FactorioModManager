@@ -3,6 +3,7 @@
 
 pub mod changelog;
 pub mod portal;
+pub mod ptree;
 pub mod savefile;
 pub mod store;
 pub mod version;

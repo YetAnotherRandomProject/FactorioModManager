@@ -1206,6 +1206,7 @@ pub fn router(app: App) -> Router {
         .route("/me/password", post(change_password))
         .route("/jobs", get(jobs))
         .merge(crate::extra::routes())
+        .merge(crate::modinfo::routes())
         .fallback(|| async { ApiError::not_found("route") })
         .with_state(app.clone());
     let web = ServeDir::new(&app.cfg.web).fallback(ServeFile::new(app.cfg.web.join("index.html")));

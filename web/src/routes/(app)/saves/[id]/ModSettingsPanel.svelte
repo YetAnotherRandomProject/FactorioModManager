@@ -5,7 +5,8 @@
 -->
 <script lang="ts">
 	import { mode } from '#lib/api/mode.ts';
-	import { Download, FileCog, Trash2, Wand } from '@lucide/svelte';
+	import { Download, FileCog, SlidersHorizontal, Trash2, Wand } from '@lucide/svelte';
+	import ModSettingsEditor from './ModSettingsEditor.svelte';
 	import { clock } from '#lib/clock.svelte.ts';
 	import { formatBytes, formatRelative, shortHash, t } from '#lib/i18n/index.ts';
 	import { jobs } from '#lib/mock/jobs.svelte.ts';
@@ -28,6 +29,7 @@
 	let proposing = $state(false);
 	let proposalOpen = $state(false);
 	let applying = $state(false);
+	let editorOpen = $state(false);
 
 	const meta = $derived(saves.settingsMeta[save.id]);
 	const canManage = $derived(session.can('game.manage'));
@@ -121,6 +123,12 @@
 			<Alert kind="info" compact>{t('saves.settings.nextStart')}</Alert>
 		{/if}
 
+		{#if mode.live}
+			<div class="row">
+				<Button size="sm" variant="primary" icon={SlidersHorizontal} onclick={() => (editorOpen = true)}>{t('mod-settings.editor.open')}</Button>
+			</div>
+		{/if}
+
 		{#if canManage}
 			<FileDrop accept=".dat" maxSize={MAX_SETTINGS_BYTES} compact icon={FileCog} title={save.settingsSha1 ? t('saves.settings.replace') : t('saves.settings.drop')} onfiles={upload} />
 			<div class="row">
@@ -145,6 +153,10 @@
 		{/if}
 	</div>
 </Panel>
+
+{#if mode.live}
+	<ModSettingsEditor bind:open={editorOpen} saveId={save.id} canEdit={canManage} />
+{/if}
 
 <ConfirmDialog bind:open={deleteOpen} title={t('saves.settings.deleteTitle')} variant="danger" confirmLabel={t('common.actions.delete')} onconfirm={remove}>
 	{#if mode.live}

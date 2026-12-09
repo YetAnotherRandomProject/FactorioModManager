@@ -19,6 +19,8 @@ mod headless;
 #[cfg(unix)]
 mod jobs;
 #[cfg(unix)]
+mod modinfo;
+#[cfg(unix)]
 mod notify;
 #[cfg(unix)]
 mod rcon;

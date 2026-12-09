@@ -13,6 +13,10 @@
 	import { Alert, Badge, Button, IconButton, NumberInput, Panel, Segmented, Select, Spinner, Tabs, TextInput, Textarea, Toggle, toast } from '#lib/ui/index.ts';
 	import type { Draft, MapSource } from './draft.svelte.ts';
 	import { modTitle, presetLabel } from './labels.ts';
+	import { mode } from '#lib/api/mode.ts';
+	import { loc } from '#lib/api/modsettings.ts';
+	import SettingsForm from '#lib/modsettings/SettingsForm.svelte';
+	import { RefreshCw, SlidersHorizontal } from '@lucide/svelte';
 
 	interface Props {
 		draft: Draft;
@@ -25,7 +29,9 @@
 	let genText = $state('');
 	let settingsText = $state('');
 
-	const loading = $derived(draft.defaultsLoadedFor !== draft.version);
+	const loading = $derived(draft.defaultsLoadedFor !== draft.mapKey);
+	let settingsScope = $state('startup');
+	const liveDefs = $derived(draft.liveInsp?.settings ?? []);
 	const contrib = $derived(draft.contributions);
 	const fromPack = $derived(contrib.resources.length + contrib.presets.length + contrib.startup.length + contrib.surfaces.length > 0);
 	const packName = $derived(draft.packMode === 'shared' ? (draft.sharedPack?.name ?? '') : draft.packName.trim() || t('new-game.map.thisPack'));
@@ -42,15 +48,21 @@
 		MULTIPLIERS.map((v) => ({ value: v, label: v === 0 ? t('partie-headless-copies.newGame.map.none') : formatPercent(v) }))
 	);
 
-	const presetOptions = $derived([
-		...MAP_PRESETS.map((p) => ({ value: p as string, label: presetLabel(p) })),
-		...contrib.presets.map((p) => ({ value: p.id, label: t('new-game.map.modPresetOption', { preset: presetLabel(p.id) }) }))
-	]);
+	const livePresetLabel = (id: string) => loc(draft.liveInsp?.presets.find((p) => p.name === id)?.label, id);
+	const presetOptions = $derived(
+		mode.live
+			? (draft.liveInsp?.presets ?? []).map((p) => ({ value: p.name, label: livePresetLabel(p.name) }))
+			: [
+					...MAP_PRESETS.map((p) => ({ value: p as string, label: presetLabel(p) })),
+					...contrib.presets.map((p) => ({ value: p.id, label: t('new-game.map.modPresetOption', { preset: presetLabel(p.id) }) }))
+				]
+	);
+	const presetDescription = $derived(mode.live ? loc(draft.liveInsp?.presets.find((p) => p.name === draft.preset)?.description, '') : '');
 	const presetMod = $derived(contrib.presets.find((p) => p.id === draft.preset)?.mod);
 
 	function choosePreset(id: string) {
 		draft.choosePreset(id);
-		toast.info(t('partie-headless-copies.newGame.map.presetApplied', { preset: presetLabel(id) }));
+		toast.info(t('partie-headless-copies.newGame.map.presetApplied', { preset: mode.live ? livePresetLabel(id) : presetLabel(id) }));
 	}
 
 	function undoAuto() {
@@ -93,9 +105,17 @@
 		toast.info(t('partie-headless-copies.newGame.map.json.discarded'));
 	}
 
-	function readExchange() {
-		if (draft.readExchange()) toast.success(t('partie-headless-copies.newGame.map.exchange.read', { seed: draft.seed }));
-		else toast.error(t('partie-headless-copies.newGame.map.exchange.invalid'));
+	async function readExchange() {
+		const ok = mode.live ? await draft.readExchangeLive() : draft.readExchange();
+		if (ok) {
+			toast.success(t('partie-headless-copies.newGame.map.exchange.read', { seed: draft.seed }));
+			if (mode.live) {
+				// Les réglages décodés deviennent le JSON de la carte : on les montre tels quels.
+				genText = draft.genJson;
+				settingsText = draft.settingsJson;
+				tab = 'json';
+			}
+		} else toast.error(draft.exchangeError ?? t('partie-headless-copies.newGame.map.exchange.invalid'));
 	}
 
 	function checkError(c: JsonCheck | null): string | null {
@@ -142,8 +162,8 @@
 	{@const v = r ? draft.resourceValue(key) : draft.gen.resources[key as (typeof RESOURCES)[number]]}
 	<tr class:pack={!!r} class:inactive={!active}>
 		<th scope="row">
-			<span class="res-name">{name}</span>
-			{#if r?.offworld}<span class="dim small">{t('new-game.map.offworld')}</span>{/if}
+			<span class="res-name">{r?.label ?? name}</span>
+			{#if r?.planet}<span class="dim small">{r.planet}</span>{:else if r?.offworld}<span class="dim small">{t('new-game.map.offworld')}</span>{/if}
 			{#if r && !active && r.enabledBy}<span class="dim small">{t('new-game.map.disabledBy', { setting: r.enabledBy })}</span>{/if}
 		</th>
 		<td class="src">
@@ -155,24 +175,41 @@
 		</td>
 		{#each RES_FIELDS as f (f)}
 			<td>
-				<Select
-					size="sm"
-					value={v[f]}
-					options={multiplierOptions}
-					disabled={!active}
-					onchange={(n) => {
-						if (r) draft.setResource(key, f, n);
-						else draft.gen.resources[key as (typeof RESOURCES)[number]][f] = n;
-					}}
-				/>
+				{#if f === 'richness' && r?.richness === false}
+					<span class="dim">—</span>
+				{:else}
+					<Select
+						size="sm"
+						value={v[f]}
+						options={multiplierOptions}
+						disabled={!active}
+						onchange={(n) => {
+							if (r) draft.setResource(key, f, n);
+							else draft.gen.resources[key as (typeof RESOURCES)[number]][f] = n;
+						}}
+					/>
+				{/if}
 			</td>
 		{/each}
 	</tr>
 {/snippet}
 
-{#if loading}
+{#if loading && mode.live && draft.liveError}
 	<Panel>
-		<div class="loading"><Spinner label={t('partie-headless-copies.newGame.map.loadingDefaults', { version: draft.version })} /></div>
+		<div class="stack">
+			<Alert kind="error">{t('mod-settings.newGame.failed', { error: draft.liveError })}</Alert>
+			<div class="row"><Button icon={RefreshCw} onclick={() => draft.loadDefaults(true)}>{t('mod-settings.newGame.retry')}</Button></div>
+		</div>
+	</Panel>
+{:else if loading}
+	<Panel>
+		<div class="loading">
+			<Spinner
+				label={mode.live
+					? draft.liveProgress || t('mod-settings.newGame.inspecting')
+					: t('partie-headless-copies.newGame.map.loadingDefaults', { version: draft.version })}
+			/>
+		</div>
 	</Panel>
 {:else}
 	<div class="stack">
@@ -215,7 +252,9 @@
 						{t('partie-headless-copies.newGame.map.presetHint')}
 						{t('partie-headless-copies.newGame.map.seedHint')}
 					</p>
-					{#if draft.autoPreset}
+					{#if presetDescription}
+						<p class="dim small">{presetDescription}</p>
+					{:else if draft.autoPreset}
 						<Alert kind="info" compact icon={Puzzle}>
 							{t(`new-game.map.auto.${draft.autoPreset.kind}`, { preset: presetLabel(draft.autoPreset.id), by: draft.autoPreset.by })}
 							{#snippet actions()}
@@ -233,18 +272,38 @@
 						mono
 						placeholder=">>>eNp…<<<"
 						hint={t('partie-headless-copies.newGame.map.exchange.hint')}
-						error={draft.exchangeOk === false ? t('partie-headless-copies.newGame.map.exchange.invalid') : null}
-						oninput={() => (draft.exchangeOk = null)}
+						error={draft.exchangeOk === false
+							? (draft.exchangeError ?? t('partie-headless-copies.newGame.map.exchange.invalid'))
+							: null}
+						oninput={() => ((draft.exchangeOk = null), (draft.exchangeError = null))}
 					/>
 					<div class="row">
-						<Button variant="primary" icon={Check} disabled={!draft.exchange.trim()} onclick={readExchange}>{t('partie-headless-copies.newGame.map.exchange.readButton')}</Button>
-						<Button variant="ghost" onclick={() => ((draft.exchange = SAMPLE_EXCHANGE_STRING), (draft.exchangeOk = null))}>
-							{t('partie-headless-copies.newGame.map.exchange.sample')}
+						<Button
+							variant="primary"
+							icon={Check}
+							loading={draft.exchangeReading}
+							disabled={!draft.exchange.trim() || draft.exchangeReading}
+							onclick={readExchange}
+						>
+							{t('partie-headless-copies.newGame.map.exchange.readButton')}
 						</Button>
-						{#if draft.exchangeOk}
+						{#if !mode.live}
+							<Button variant="ghost" onclick={() => ((draft.exchange = SAMPLE_EXCHANGE_STRING), (draft.exchangeOk = null))}>
+								{t('partie-headless-copies.newGame.map.exchange.sample')}
+							</Button>
+						{/if}
+						{#if draft.exchangeReading}
+							<span class="dim small">{draft.exchangeProgress || t('mod-settings.exchange.reading')}</span>
+						{:else if draft.exchangeOk}
 							<Badge status="ok" icon={Check}>{t('partie-headless-copies.newGame.map.exchange.ok', { seed: draft.seed })}</Badge>
 						{/if}
 					</div>
+					{#if mode.live}
+						<p class="dim small">{t('mod-settings.exchange.hint')}</p>
+						{#if draft.exchangeOk && draft.exchangeUnknown.length}
+							<Alert kind="warn" compact>{t('mod-settings.exchange.unknown', { controls: draft.exchangeUnknown.join(', ') })}</Alert>
+						{/if}
+					{/if}
 				{/if}
 			</div>
 		</Panel>
@@ -447,7 +506,7 @@
 									<h3 class="sub">{t('new-game.map.surfacesTitle')}</h3>
 									<div class="surfaces">
 										{#each contrib.surfaces as s (s.key)}
-											<span class="surface pack"><strong>{t(`new-game.surfaces.${s.key}`)}</strong>{@render modTag(s.mod)}</span>
+											<span class="surface pack"><strong>{s.label ?? t(`new-game.surfaces.${s.key}`)}</strong>{@render modTag(s.mod)}</span>
 										{/each}
 									</div>
 									<p class="dim small">{t('new-game.map.surfacesHint')}</p>
@@ -533,6 +592,35 @@
 				{/snippet}
 			</Tabs>
 		</Panel>
+
+		{#if mode.live && draft.liveInsp}
+			<Panel title={t('mod-settings.newGame.title')} subtitle={t('mod-settings.newGame.subtitle')} icon={SlidersHorizontal}>
+				{#snippet actions()}
+					{#if draft.liveStale}
+						<Button size="sm" variant="primary" icon={RefreshCw} onclick={() => draft.loadDefaults(true)}>{t('mod-settings.newGame.reinspect')}</Button>
+					{/if}
+				{/snippet}
+				<div class="stack">
+					<p class="dim small">{t('mod-settings.newGame.hint')}</p>
+					{#if draft.liveStale}<Alert kind="info" compact>{t('mod-settings.newGame.reinspectHint')}</Alert>{/if}
+					<Tabs
+						bind:active={settingsScope}
+						tabs={(['startup', 'runtime-global'] as const).map((s) => ({
+							id: s,
+							label: `${t(`mod-settings.scopes.${s}`)} (${liveDefs.filter((d) => d.scope === s && !d.hidden).length})`
+						}))}
+					>
+						{#snippet children(active)}
+							{@const sc = active as 'startup' | 'runtime-global'}
+							<div class="stack">
+								<p class="dim small">{t(`mod-settings.scopeHints.${sc}`)}</p>
+								<SettingsForm defs={liveDefs.filter((d) => d.scope === sc)} values={{}} bind:edits={draft.liveSettings[sc]} modLabel={modTitle} />
+							</div>
+						{/snippet}
+					</Tabs>
+				</div>
+			</Panel>
+		{/if}
 	</div>
 {/if}
 

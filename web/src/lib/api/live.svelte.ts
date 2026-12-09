@@ -283,7 +283,8 @@ const JOB_KINDS: Record<string, JobKind> = {
 	start: 'start',
 	resolve: 'download_mods',
 	install: 'install_headless',
-	create: 'new_game'
+	create: 'new_game',
+	inspect: 'analyze_save'
 };
 
 function toJob(j: ApiJob): Job {
@@ -373,6 +374,7 @@ export async function createGame(body: {
 	map_gen_settings?: unknown;
 	map_settings?: unknown;
 	seed?: number | null;
+	mod_settings?: Record<string, Record<string, unknown>>;
 }): Promise<{ saveId: string; jobId: string; done: Promise<boolean> }> {
 	const { save_id, job } = await api<{ save_id: string; job: number }>('/games/new', { method: 'POST', json: body });
 	await refreshJobs().catch(() => undefined);

@@ -23,7 +23,7 @@ fn store(app: &App) -> Result<Store> {
     Store::new(app.cfg.mods_dir(), app.cfg.cache_dir().join("icons"))
 }
 
-fn mod_path(app: &App, name: &str, version: &str) -> PathBuf {
+pub(crate) fn mod_path(app: &App, name: &str, version: &str) -> PathBuf {
     app.cfg.mods_dir().join(name).join(format!("{name}_{version}.zip"))
 }
 
@@ -67,6 +67,7 @@ pub fn import(app: &App, tmp: &Path, name: &str) -> Result<SaveRec> {
         creating: false,
         schedule: app.db().settings.schedule_defaults.for_new_save(),
         files: Default::default(),
+        pending_runtime: Default::default(),
     };
     refresh_status(app, &mut rec);
     app.update(|db| db.saves.push(rec.clone()))?;
@@ -168,6 +169,33 @@ pub fn resolve(app: &App, id: &str, mut progress: impl FnMut(Option<f32>, String
     Ok(())
 }
 
+/// Télécharge dans le dépôt les mods (nom, version) qui n'y sont pas encore, sans save associée
+/// (aperçu des réglages d'une nouvelle partie).
+pub fn fetch_mods(app: &App, wanted: &[(String, String)], mut progress: impl FnMut(Option<f32>, String)) -> Result<()> {
+    let todo: Vec<&(String, String)> =
+        wanted.iter().filter(|(n, v)| !is_builtin(n, &[]) && !mod_path(app, n, v).is_file()).collect();
+    if todo.is_empty() {
+        return Ok(());
+    }
+    let settings: Settings = app.db().settings.clone();
+    if settings.factorio_username.is_empty() || settings.factorio_token.is_empty() {
+        bail!("compte factorio.com non configuré (Paramètres) : impossible de télécharger les mods du portail");
+    }
+    let portal = Portal::new(app.cfg.cache_dir().join("portal"))?;
+    let store = store(app)?;
+    let tmp = app.cfg.cache_dir().join("downloads");
+    std::fs::create_dir_all(&tmp)?;
+    for (k, (name, version)) in todo.iter().enumerate() {
+        progress(Some(k as f32 / todo.len() as f32), format!("{name} {version}"));
+        let full = portal.full(name).with_context(|| format!("{name} absent du portail"))?;
+        let v: Version = version.parse().map_err(|_| anyhow!("version invalide pour {name}"))?;
+        let rel = full.releases.iter().find(|r| r.ver() == v).ok_or_else(|| anyhow!("{name} {version} introuvable sur le portail"))?;
+        let path = portal.download(rel, &settings.factorio_username, &settings.factorio_token, &tmp, |_, _| {})?;
+        store.add_file(&path, AddMode::Move)?;
+    }
+    Ok(())
+}
+
 /// Ajoute un zip de mod envoyé à la main au dépôt, puis met à jour les saves.
 pub fn add_mod_zip(app: &App, tmp: &Path, patch_version: Option<&str>) -> Result<(String, String)> {
     if let Some(v) = patch_version {
@@ -250,7 +278,7 @@ fn server_settings_json(settings: &Settings) -> serde_json::Value {
     })
 }
 
-fn link_or_copy(src: &Path, dst: &Path) -> Result<()> {
+pub(crate) fn link_or_copy(src: &Path, dst: &Path) -> Result<()> {
     if std::fs::hard_link(src, dst).is_err() {
         std::fs::copy(src, dst).with_context(|| format!("copie de {}", src.display()))?;
     }
@@ -411,7 +439,7 @@ pub struct MapOptions {
 /// (versions et CRC réels des mods).
 /// Complète des réglages partiels avec le fichier d'exemple du headless (`data/<name>.example.json`) :
 /// Factorio refuse un `map-settings.json` auquel il manque une clé.
-fn with_defaults(exe: &Path, name: &str, user: &serde_json::Value) -> serde_json::Value {
+pub(crate) fn with_defaults(exe: &Path, name: &str, user: &serde_json::Value) -> serde_json::Value {
     fn merge(base: &mut serde_json::Value, over: &serde_json::Value) {
         match (base, over) {
             (serde_json::Value::Object(b), serde_json::Value::Object(o)) => {
@@ -452,6 +480,10 @@ pub fn create_map(app: &App, save: &SaveRec, exe: &Path, opts: &MapOptions) -> R
         .chain(save.mods.iter().filter(|m| m.name != "base").map(|m| serde_json::json!({ "name": m.name, "enabled": m.enabled })))
         .collect();
     std::fs::write(mods.join("mod-list.json"), serde_json::to_vec_pretty(&serde_json::json!({ "mods": list }))?)?;
+    let custom = mod_settings_path(app, &save.id);
+    if custom.is_file() {
+        std::fs::copy(&custom, mods.join("mod-settings.dat")).context("copie de mod-settings.dat")?;
+    }
     let config = run.join("config.ini");
     std::fs::write(&config, format!("[path]\nread-data=__PATH__executable__/../../data\nwrite-data={}\n", run.display()))?;
     let dest = save_file(app, &save.id);

@@ -284,6 +284,10 @@ pub struct SaveRec {
     /// Infos des copies `fmm-*.zip` (note, auteur, conservée), par nom de fichier.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub files: BTreeMap<String, FileMeta>,
+    /// Réglages runtime-global à appliquer au prochain démarrage (par RCON : la save garde
+    /// ses propres valeurs, `mod-settings.dat` ne compte qu'à la création de la carte).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pending_runtime: BTreeMap<String, serde_json::Value>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

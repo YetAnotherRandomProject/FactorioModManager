@@ -61,6 +61,9 @@ import { fakeCrc, fakeHash, latency, ulid } from '#lib/mock/util.ts';
 import { headless } from '../headless/headless.svelte.ts';
 import { mode } from '#lib/api/mode.ts';
 import { createGame } from '#lib/api/live.svelte.ts';
+import { decodeExchange, inspectGame, type Inspection, type SettingValue } from '#lib/api/modsettings.ts';
+import { contributionsOf, deepMerge, genForm, settingsForm } from './liveMap.ts';
+import { untrack } from 'svelte';
 
 export type PackMode = 'new' | 'shared';
 export type MapSource = 'preset' | 'exchange';
@@ -155,6 +158,11 @@ export class Draft {
 	seed = $state('');
 	exchange = $state('');
 	exchangeOk = $state<boolean | null>(null);
+	/** Serveur réel : lecture de la chaîne en cours, erreur du jeu, contrôles inconnus du pack. */
+	exchangeReading = $state(false);
+	exchangeProgress = $state('');
+	exchangeError = $state<string | null>(null);
+	exchangeUnknown = $state<string[]>([]);
 	gen = $state<MapGenForm>(defaultMapGen());
 	settings = $state<MapSettingsForm>(defaultMapSettings());
 	/** Réglages des ressources ajoutées par les mods (clé d'autoplace → valeurs). */
@@ -167,6 +175,18 @@ export class Draft {
 	rawGenCheck = $state<JsonCheck | null>(null);
 	rawSettingsCheck = $state<JsonCheck | null>(null);
 	defaultsLoadedFor = $state<string | null>(null);
+	/** Serveur réel : ce que Factorio a lu des mods du pack (`--dump-data`). */
+	liveInsp = $state<Inspection | null>(null);
+	liveError = $state<string | null>(null);
+	#liveErrorFor = '';
+	liveProgress = $state('');
+	/** Réglages des mods de la nouvelle partie (serveur réel). */
+	liveSettings = $state<Record<'startup' | 'runtime-global', Record<string, SettingValue | null>>>({ startup: {}, 'runtime-global': {} });
+	/** Valeurs startup avec lesquelles la carte a été lue. */
+	liveInspectedStartup = $state('{}');
+	/** Morceaux de JSON du preset choisi (serveur réel), sous le formulaire. */
+	presetGen = $state<Record<string, unknown> | null>(null);
+	presetSettings = $state<Record<string, unknown> | null>(null);
 
 	/* ---------------------------------------------------------- étape 4 */
 	overrides = $state<Record<ServerSettingKey, Override>>(
@@ -281,7 +301,28 @@ export class Draft {
 	/* ---------------------------------------------------------- dérivés : carte */
 
 	get contributions(): MapContributions {
+		if (mode.live) return this.liveInsp ? contributionsOf(this.liveInsp) : { resources: [], presets: [], startup: [], surfaces: [], recommended: null };
 		return mapContributions(this.enabledModNames);
+	}
+
+	/** Mods passés au jeu (DLC compris). */
+	get gameMods(): { name: string; version: string; enabled: boolean }[] {
+		const dlc = builtinsFor(this.version).map((b) => ({ name: b, version: this.version, enabled: this.builtins[b] }));
+		return [...this.effectiveMods.map((m) => ({ name: m.name, version: m.version, enabled: m.enabled })), ...dlc];
+	}
+
+	/** Ce dont dépendent les valeurs par défaut de la carte. */
+	get mapKey(): string {
+		return mode.live ? `${this.version}|${JSON.stringify(this.gameMods)}` : this.version;
+	}
+
+	get liveStartup(): Record<string, SettingValue> {
+		return Object.fromEntries(Object.entries(this.liveSettings.startup).filter((e): e is [string, SettingValue] => e[1] !== null));
+	}
+
+	/** Des réglages startup ont changé depuis la lecture de la carte. */
+	get liveStale(): boolean {
+		return JSON.stringify(this.liveStartup) !== this.liveInspectedStartup;
 	}
 
 	/** Pack dont viennent les réglages de carte (pack partagé, ou pack copié). */
@@ -340,11 +381,13 @@ export class Draft {
 		const json = mapGenJson(this.gen, this.seedValue);
 		const controls = json.autoplace_controls as Record<string, Autoplace>;
 		for (const r of this.contributions.resources) if (this.resourceActive(r)) controls[r.key] = { ...this.resourceValue(r.key) };
-		return JSON.stringify(json, null, 2);
+		return JSON.stringify(mode.live && this.presetGen ? deepMerge(this.presetGen, json) : json, null, 2);
 	}
 
 	get settingsJson(): string {
-		return this.rawSettings ?? JSON.stringify(mapSettingsJson(this.settings), null, 2);
+		if (this.rawSettings !== null) return this.rawSettings;
+		const json = mapSettingsJson(this.settings);
+		return JSON.stringify(mode.live && this.presetSettings ? deepMerge(this.presetSettings, json) : json, null, 2);
 	}
 
 	/** Erreurs par étape (index du Stepper). */
@@ -496,11 +539,29 @@ export class Draft {
 	/* ---------------------------------------------------------- actions : carte */
 
 	isModPreset(id: string): boolean {
+		if (mode.live) return this.contributions.presets.some((p) => p.id === id);
 		return !(MAP_PRESETS as readonly string[]).includes(id);
+	}
+
+	/** Serveur réel : défauts de l'installation, puis réglages du preset lus dans data.raw. */
+	#applyLivePreset(id: string): void {
+		const insp = this.liveInsp;
+		if (!insp) return;
+		const p = insp.presets.find((x) => x.name === id) ?? insp.presets.find((x) => x.default);
+		const gen = genForm(deepMerge(insp.map_gen_defaults, p?.basic ?? {}));
+		this.preset = p?.name ?? 'default';
+		this.gen = gen.gen;
+		this.modResources = gen.others;
+		this.settings = settingsForm(deepMerge(insp.map_settings_defaults, p?.advanced ?? {}));
+		this.presetGen = p?.basic ?? null;
+		this.presetSettings = p?.advanced ?? null;
+		this.rawGen = null;
+		this.rawSettings = null;
 	}
 
 	/** Applique un preset du jeu ou d'un mod (le preset d'un mod part des valeurs par défaut). */
 	applyPreset(id: string): void {
+		if (mode.live) return this.#applyLivePreset(id);
 		const base = (this.isModPreset(id) ? 'default' : id) as MapPreset;
 		const r = applyPreset(base);
 		const ctx: MapContext = { gen: r.gen, settings: r.settings, resources: {} };
@@ -525,6 +586,7 @@ export class Draft {
 	 * un mod) tant que l'admin n'en a pas choisi un ; retire un preset de mod qui n'est plus là.
 	 */
 	prepareMap(): void {
+		if (mode.live) return;
 		const c = this.contributions;
 		if (this.isModPreset(this.preset) && !c.presets.some((p) => p.id === this.preset)) {
 			this.applyPreset('default');
@@ -568,6 +630,41 @@ export class Draft {
 		this.seed = String(Math.floor(Math.random() * 4294967295));
 	}
 
+	/**
+	 * Serveur réel : la chaîne est décodée par Factorio lui-même avec les mods du pack
+	 * (`helpers.parse_map_exchange_string`) ; le résultat devient le JSON brut de la carte,
+	 * transmis tel quel à `--create`.
+	 */
+	async readExchangeLive(): Promise<boolean> {
+		this.exchangeReading = true;
+		this.exchangeError = null;
+		this.exchangeProgress = '';
+		try {
+			const r = await decodeExchange(
+				{ version: this.version, mods: this.gameMods, exchange: this.exchange },
+				(m) => (this.exchangeProgress = m)
+			);
+			const gen = r.map_gen_settings;
+			if (typeof gen.seed === 'number') this.seed = String(gen.seed);
+			this.rawGen = JSON.stringify(gen, null, 2);
+			this.rawSettings = JSON.stringify(r.map_settings, null, 2);
+			this.rawGenCheck = { ok: true, bytes: this.rawGen.length };
+			this.rawSettingsCheck = { ok: true, bytes: this.rawSettings.length };
+			const known = new Set(this.liveInsp?.autoplace.map((a) => a.name) ?? []);
+			const controls = gen.autoplace_controls;
+			this.exchangeUnknown =
+				known.size && controls && typeof controls === 'object' ? Object.keys(controls).filter((k) => !known.has(k)) : [];
+			this.exchangeOk = true;
+			return true;
+		} catch (e) {
+			this.exchangeError = e instanceof Error ? e.message : String(e);
+			this.exchangeOk = false;
+			return false;
+		} finally {
+			this.exchangeReading = false;
+		}
+	}
+
 	readExchange(): boolean {
 		const r = parseExchangeString(this.exchange);
 		this.exchangeOk = r.ok;
@@ -582,11 +679,48 @@ export class Draft {
 	}
 
 	/** Valeurs par défaut lues dans la version visée (`GET /headless/{version}/defaults`). */
-	async loadDefaults(): Promise<void> {
+	async loadDefaults(force = false): Promise<void> {
+		if (mode.live) return this.#loadLive(force);
 		const key = this.version;
 		if (this.defaultsLoadedFor === key) return;
 		await latency(400, 900);
 		this.defaultsLoadedFor = key;
+	}
+
+	/** Fait lire les mods du pack par le jeu (installe le jeu et télécharge les mods si besoin). */
+	#loadLive(force: boolean): Promise<void> {
+		// Seule la clé est suivie par l'effet appelant : le reste ne doit pas le relancer.
+		const key = this.mapKey;
+		return untrack(() => this.#inspectLive(key, force));
+	}
+
+	async #inspectLive(key: string, force: boolean): Promise<void> {
+		if (!force && (this.defaultsLoadedFor === key || this.#liveErrorFor === key)) return;
+		const mods = this.gameMods;
+		const version = this.version;
+		const startup = this.liveStartup;
+		this.defaultsLoadedFor = null;
+		this.liveError = null;
+		this.liveProgress = '';
+		try {
+			const insp = await inspectGame({ version, mods, startup }, (m) => (this.liveProgress = m));
+			if (this.mapKey !== key) return;
+			const first = !this.liveInsp;
+			this.liveInsp = insp;
+			this.liveInspectedStartup = JSON.stringify(startup);
+			// Réglages qui n'existent plus avec ce jeu de mods.
+			const known = new Set(insp.settings.map((d) => d.name));
+			for (const sc of ['startup', 'runtime-global'] as const) {
+				this.liveSettings[sc] = Object.fromEntries(Object.entries(this.liveSettings[sc]).filter(([k]) => known.has(k)));
+			}
+			if (first || !insp.presets.some((p) => p.name === this.preset) || !this.presetTouched) this.#applyLivePreset(this.preset);
+			this.defaultsLoadedFor = key;
+		} catch (e) {
+			if (this.mapKey === key) {
+				this.liveError = e instanceof Error ? e.message : String(e);
+				this.#liveErrorFor = key;
+			}
+		}
 	}
 
 	async validateRaw(kind: 'gen' | 'settings'): Promise<JsonCheck> {
@@ -636,14 +770,17 @@ export class Draft {
 				return undefined;
 			}
 		};
-		const dlc = builtinsFor(version).map((b) => ({ name: b, version, enabled: this.builtins[b] }));
+		const modSettings = Object.fromEntries(
+			Object.entries(this.liveSettings).map(([sc, v]) => [sc, Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null))])
+		);
 		try {
 			const r = await createGame({
 				name,
 				version,
-				mods: [...this.effectiveMods.map((m) => ({ name: m.name, version: m.version, enabled: m.enabled })), ...dlc],
-				map_gen_settings: this.mapSource === 'preset' ? parse(this.genJson) : undefined,
-				map_settings: this.mapSource === 'preset' ? parse(this.settingsJson) : undefined,
+				mods: this.gameMods,
+				mod_settings: modSettings,
+				map_gen_settings: parse(this.genJson),
+				map_settings: parse(this.settingsJson),
 				seed: this.seedValue
 			});
 			this.jobId = r.jobId;

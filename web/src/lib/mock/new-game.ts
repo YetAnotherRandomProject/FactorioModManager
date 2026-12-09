@@ -405,6 +405,12 @@ export interface ModResourceDef {
 	enabledBy?: string;
 	/** Générée hors de Nauvis (autres planètes du mod). */
 	offworld?: boolean;
+	/** Libellé lu dans la locale du mod (serveur réel). */
+	label?: string;
+	/** Planète où le contrôle s'applique (serveur réel). */
+	planet?: string;
+	/** Le contrôle a une richesse (false : fréquence et taille seulement). */
+	richness?: boolean;
 }
 
 export interface MapContext {
@@ -518,7 +524,7 @@ export interface MapContributions {
 	resources: (ModResourceDef & { mods: string[] })[];
 	presets: ModPresetDef[];
 	startup: StartupSettingDef[];
-	surfaces: { key: string; mod: string }[];
+	surfaces: { key: string; mod: string; label?: string }[];
 	recommended: { preset: string; mod: string } | null;
 }
 

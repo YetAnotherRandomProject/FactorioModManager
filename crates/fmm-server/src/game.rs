@@ -376,6 +376,7 @@ pub async fn start(app: &App, l: Launch) -> Result<()> {
                     started.then(|| (st.save_id.clone().unwrap_or_default(), st.version.clone().unwrap_or_default()))
                 };
                 if let Some((id, version)) = started {
+                    crate::modinfo::spawn_apply_pending(&app, &id);
                     crate::notify::send(&app, "start", &[("save", &crate::notify::save_name(&app, &id)), ("version", &version)]);
                 }
                 app.game.push(kind, line);
@@ -527,6 +528,18 @@ pub fn host_stats() -> (u64, usize) {
         .unwrap_or(0)
         * 1024;
     (mem, std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1))
+}
+
+/// Commande RCON du manager lui-même (lecture des réglages…) : rien dans le journal de la partie.
+pub async fn rcon_quiet(app: &App, command: &str) -> Result<String> {
+    let (port, pw) = {
+        let st = app.game.state.lock().unwrap();
+        if st.status != Status::Running {
+            bail!("la partie ne tourne pas");
+        }
+        st.rcon.clone().context("RCON indisponible")?
+    };
+    crate::rcon::exec(port, &pw, command).await
 }
 
 pub async fn rcon(app: &App, command: &str) -> Result<String> {

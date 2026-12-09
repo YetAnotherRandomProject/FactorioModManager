@@ -737,6 +737,9 @@ struct NewGame {
     mods: Vec<WantedMod>,
     #[serde(flatten)]
     map: saves::MapOptions,
+    /// Réglages des mods (`startup`, `runtime-global`) : nom → valeur.
+    #[serde(default)]
+    mod_settings: std::collections::BTreeMap<String, std::collections::BTreeMap<String, Value>>,
 }
 
 async fn new_game(State(app): State<App>, u: User, Json(b): Json<NewGame>) -> ApiResult {
@@ -769,9 +772,16 @@ async fn new_game(State(app): State<App>, u: User, Json(b): Json<NewGame>) -> Ap
         creating: true,
         schedule: app.db().settings.schedule_defaults.for_new_save(),
         files: Default::default(),
+        pending_runtime: Default::default(),
     };
     saves::refresh_status(&app, &mut rec);
+    let base = crate::modinfo::game_base_input(&b.version, &b.mods.iter().map(|w| (w.name.clone(), w.version.clone(), w.enabled)).collect::<Vec<_>>());
+    let mod_settings = crate::modinfo::new_game_settings(&app, &b.version, &base, &b.mod_settings)?;
     std::fs::create_dir_all(app.save_dir(&rec.id).join("run")).map_err(anyhow::Error::from)?;
+    if let Some(ms) = &mod_settings {
+        // Réglages imposés par l'admin : lus par --create, puis à chaque lancement.
+        crate::state::write_atomic(&saves::mod_settings_path(&app, &rec.id), &ms.to_bytes())?;
+    }
     app.update(|db| db.saves.push(rec.clone()))?;
     app.audit(user(&u), "save.create", &name, json!({ "version": b.version, "mods": b.mods.len() }));
     let job = app.jobs.start("create", format!("Nouvelle partie « {name} »"));
