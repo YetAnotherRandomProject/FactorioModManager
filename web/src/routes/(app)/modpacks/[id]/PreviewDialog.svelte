@@ -22,6 +22,7 @@
 		Wrench
 	} from '@lucide/svelte';
 	import { untrack } from 'svelte';
+	import { mode } from '#lib/api/mode.ts';
 	import { formatBytes, t } from '#lib/i18n/index.ts';
 	import { server } from '#lib/mock/instance.svelte.ts';
 	import { jobs } from '#lib/mock/jobs.svelte.ts';
@@ -72,7 +73,7 @@
 			preview = null;
 			acked = {};
 			comment = restoredFrom ? tm('preview.restoreComment', { revision: restoredFrom }) : '';
-			restart = server.isRunning ? 'empty' : 'later';
+			restart = server.isRunning && !mode.live ? 'empty' : 'later';
 			dump = { running: false, progress: 0, done: false };
 			applying = false;
 			void load();
@@ -142,13 +143,17 @@
 			}
 			const revision = await packs.apply(pack.id, preview, packs.draftOf(pack.id), {
 				comment,
-				restart: live && server.isRunning ? restart : 'later',
+				restart: live && server.isRunning && !mode.live ? restart : 'later',
 				restartAt: restartAt.trim(),
 				restoredFrom: restoredFrom ?? undefined
 			});
 			open = false;
-			const restartText =
-				!live || !server.isRunning ? tm('preview.done.noRestart') : tm(`preview.done.restart.${restart}`, { time: restartAt.trim() });
+			// Serveur réel : pas de redémarrage programmé, le changement attend le prochain redémarrage.
+			const restartText = !live || !server.isRunning
+				? tm('preview.done.noRestart')
+				: mode.live
+					? tm('preview.done.nextRestart')
+					: tm(`preview.done.restart.${restart}`, { time: restartAt.trim() });
 			toast.success(restartText, { title: restoredFrom ? tm('preview.done.restored', { revision, from: restoredFrom }) : tm('preview.done.title', { revision }) });
 			onapplied?.(revision);
 		} catch (error) {
@@ -194,7 +199,7 @@
 
 			{#if live}
 				<Alert kind="info" icon={Gamepad2} title={tm('preview.liveTitle', { save: server.activeSave?.name ?? '' })}>
-					{server.distributed ? tm('preview.liveDistributed') : tm('preview.liveStopped')}
+					{#if !server.isRunning}{tm('preview.liveStopped')}{:else if mode.live}{tm('preview.liveNextRestart')}{:else if server.distributed}{tm('preview.liveDistributed')}{:else}{tm('preview.liveStopped')}{/if}
 				</Alert>
 			{/if}
 
@@ -340,7 +345,9 @@
 			<div class="apply">
 				<Textarea label={tm('preview.comment')} bind:value={comment} rows={2} optional maxlength={200} />
 				{#if live}
-					{#if server.isRunning}
+					{#if server.isRunning && mode.live}
+						<Alert kind="info" compact>{tm('preview.done.nextRestart')}</Alert>
+					{:else if server.isRunning}
 						<div class="stack-sm">
 							<Segmented options={restartOptions} bind:value={restart} size="sm" label={tm('preview.restart.label')} />
 							{#if restart === 'at'}

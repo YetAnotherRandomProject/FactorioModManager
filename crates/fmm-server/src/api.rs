@@ -153,7 +153,13 @@ fn status_json(app: &App) -> Value {
     let disk = disk_free(&app.cfg.data);
     let process = game::pid(app).and_then(game::proc_stats).map(|(cpu, rss)| json!({ "cpu_seconds": cpu, "rss": rss }));
     let (mem_total, cores) = game::host_stats();
+    // Début de session de chaque joueur connecté (suivi côté manager, pas côté navigateur).
+    let joined: serde_json::Map<String, Value> = {
+        let db = app.db();
+        st.players.iter().filter_map(|p| db.players.get(p).and_then(|r| r.joined_at).map(|j| (p.clone(), json!(j)))).collect()
+    };
     json!({
+        "joined_at": joined,
         "process": process,
         "host": { "mem_total": mem_total, "cores": cores, "arch": std::env::consts::ARCH },
         "game": st,
@@ -227,6 +233,8 @@ pub(crate) fn launch(app: &App, save_id: String) -> Result<(), ApiError> {
     }
     app.game.reserve(&save_id).map_err(|e| ApiError::conflict(e.to_string()))?;
     let job = app.jobs.start("start", format!("Démarrage de « {} »", save.name));
+    app.game.push("manager", format!("Démarrage de « {} » demandé", save.name));
+    game::spawn_heartbeat(app, std::time::Instant::now());
     let app = app.clone();
     tokio::spawn(async move {
         let a = app.clone();
@@ -243,7 +251,10 @@ pub(crate) fn launch(app: &App, save_id: String) -> Result<(), ApiError> {
             };
             let exe = headless::executable(&a, &version).ok_or_else(|| anyhow!("Factorio {version} introuvable"))?;
             a.jobs.progress(job, Some(0.85), "Préparation des mods");
-            let run_dir = saves::prepare_run(&a, &s, &exe)?;
+            let run_dir = saves::prepare_run(&a, &s, &exe, &|m: String| {
+                a.jobs.progress(job, None, m.clone());
+                a.game.push("manager", m);
+            })?;
             Ok(Launch {
                 exe,
                 run_dir,

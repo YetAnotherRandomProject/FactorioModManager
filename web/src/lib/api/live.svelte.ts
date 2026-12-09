@@ -18,7 +18,7 @@ import type { LogLevel } from '#lib/ui/types.ts';
 import type { MigrationLine, SafetyReason, SaveFile, SaveSchedule } from '#lib/mock/saves.ts';
 import * as core from '#lib/mock/core.ts';
 import { SERVER } from '#lib/mock/core.ts';
-import { CATALOG, CHANGELOGS, PORTAL_ONLY_MODS, PORTAL_STATUS_CHANGES, portalHooks } from '#lib/mock/modpacks-majs.ts';
+import { CATALOG, CHANGELOGS, type ChangelogEntry, PORTAL_ONLY_MODS, PORTAL_STATUS_CHANGES, portalHooks } from '#lib/mock/modpacks-majs.ts';
 import { EXTRA_MOD_FILES } from '#lib/mock/mods-joueurs.ts';
 import { OLDER_AUDIT } from '#lib/mock/console-taches-journal.ts';
 import { packs as packStore } from '../../routes/(app)/modpacks/packs.svelte.ts';
@@ -125,6 +125,8 @@ interface ApiStatus {
 	process: { cpu_seconds: number; rss: number } | null;
 	host: { mem_total: number; cores: number; arch?: string };
 	disk: { total: number; free: number } | null;
+	/** Début de session (s epoch) de chaque joueur connecté. */
+	joined_at?: Record<string, number>;
 }
 interface ApiJob {
 	id: number;
@@ -324,7 +326,12 @@ async function refreshStatus(): Promise<void> {
 	if (g.version) server.installVersion = g.version;
 	server.startedAt = g.started_at ? g.started_at * 1000 : null;
 	const known = new Map(server.online.map((p) => [p.username, p]));
-	server.online = g.players.map((u) => known.get(u) ?? { username: u, joinedAt: Date.now(), admin: false });
+	server.online = g.players.map((u) => {
+		const prev = known.get(u);
+		const at = st.joined_at?.[u];
+		const joinedAt = at ? at * 1000 : (prev?.joinedAt ?? Date.now());
+		return prev ? { ...prev, joinedAt } : { username: u, joinedAt, admin: false };
+	});
 	const now = Date.now();
 	let cpuGame = 0;
 	if (st.process) {
@@ -1777,6 +1784,14 @@ interface ApiUpdate {
 	to: string;
 	released_at: string;
 	dependencies: string[];
+}
+
+/** Changelog publié d'un mod entre deux versions (portail, chargé à la demande). */
+export async function fetchChangelog(name: string, from: string | null, to: string): Promise<ChangelogEntry[]> {
+	const q = new URLSearchParams({ to });
+	if (from) q.set('from', from);
+	const { entries } = await api<{ entries: ChangelogEntry[] }>(`/portal/mods/${encodeURIComponent(name)}/changelog?${q}`);
+	return entries;
 }
 
 export async function checkUpdates(): Promise<number> {

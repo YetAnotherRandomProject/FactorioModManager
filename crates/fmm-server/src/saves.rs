@@ -259,7 +259,7 @@ fn link_or_copy(src: &Path, dst: &Path) -> Result<()> {
 
 /// Prépare `run/` : mods de la save, réglages du serveur, puis `--sync-mods` pour activer les
 /// bons mods et DLC et reprendre les réglages startup enregistrés dans la save.
-pub fn prepare_run(app: &App, save: &SaveRec, exe: &Path) -> Result<PathBuf> {
+pub fn prepare_run(app: &App, save: &SaveRec, exe: &Path, on_step: &dyn Fn(String)) -> Result<PathBuf> {
     if !save.ready() {
         bail!("des mods manquent encore : téléchargez-les ou remplacez-les avant de lancer la partie");
     }
@@ -274,6 +274,8 @@ pub fn prepare_run(app: &App, save: &SaveRec, exe: &Path) -> Result<PathBuf> {
             std::fs::remove_file(p)?;
         }
     }
+    let count = save.mods.iter().filter(|m| m.enabled && m.status == ModStatus::Present).count();
+    on_step(format!("Préparation des fichiers : {count} mods"));
     link_mods(app, save, &mods)?;
     let settings = app.db().settings.clone();
     std::fs::write(run.join("server-settings.json"), serde_json::to_vec_pretty(&server_settings_json(&settings))?)?;
@@ -288,7 +290,10 @@ pub fn prepare_run(app: &App, save: &SaveRec, exe: &Path) -> Result<PathBuf> {
             }
         }
     }
-    let out = std::process::Command::new(exe)
+    // --sync-mods charge tous les mods (une minute ou plus avec un gros modpack) : on suit sa
+    // sortie pour montrer l'avancement.
+    on_step("Vérification des mods et DLC de la save (Factorio charge tous les mods une première fois)".into());
+    let mut child = std::process::Command::new(exe)
         .arg("--config")
         .arg(&config)
         .arg("--mod-directory")
@@ -298,11 +303,26 @@ pub fn prepare_run(app: &App, save: &SaveRec, exe: &Path) -> Result<PathBuf> {
         .env_clear()
         .env("HOME", &run)
         .env("PATH", "/usr/bin:/bin")
-        .output()
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
         .context("lancement de --sync-mods")?;
-    if !out.status.success() {
-        bail!("--sync-mods a échoué : {}", String::from_utf8_lossy(&out.stdout).lines().last().unwrap_or_default());
+    let mut last = String::new();
+    let mut steps = crate::game::Steps::default();
+    if let Some(out) = child.stdout.take() {
+        use std::io::BufRead;
+        for line in std::io::BufReader::new(out).lines().map_while(Result::ok) {
+            if let Some(m) = steps.feed(&line) {
+                on_step(format!("Vérification : {m}"));
+            }
+            last = line;
+        }
     }
+    let status = child.wait().context("attente de --sync-mods")?;
+    if !status.success() {
+        bail!("--sync-mods a échoué : {}", last.trim());
+    }
+    on_step("Mods de la save vérifiés, lancement du serveur".into());
     apply_mod_choices(&mods, save)?;
     // mod-settings.dat fourni par l'admin : remplace celui que --sync-mods a tiré de la save.
     let custom = mod_settings_path(app, &save.id);

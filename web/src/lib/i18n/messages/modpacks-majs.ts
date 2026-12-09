@@ -339,6 +339,7 @@ export default {
 			liveTitle: 'Pack de la partie en cours (« {save} »)',
 			liveDistributed: 'La partie est sauvegardée par le serveur avant le changement. Les joueurs continuent de recevoir les mods de la révision actuelle jusqu’au redémarrage.',
 			liveStopped: 'Le serveur est arrêté : la nouvelle révision sera utilisée au prochain démarrage.',
+			liveNextRestart: 'Le changement est enregistré tout de suite mais ne prend effet qu’au prochain redémarrage du serveur. D’ici là, la partie tourne et les joueurs reçoivent les mods actuels.',
 			sections: {
 				changes: 'Changements',
 				warnings: 'Avertissements',
@@ -423,6 +424,7 @@ export default {
 				title: 'Révision r{revision} appliquée',
 				restored: 'r{from} restaurée en r{revision}',
 				noRestart: 'Elle sera utilisée au prochain démarrage.',
+				nextRestart: 'Effective au prochain redémarrage du serveur.',
 				restart: {
 					now: 'Redémarrage du serveur dans 60 s.',
 					empty: 'Redémarrage programmé dès que le serveur sera vide.',
@@ -493,6 +495,8 @@ export default {
 			select: 'Sélectionner {name}',
 			showChangelog: 'Afficher le changelog',
 			hideChangelog: 'Masquer le changelog',
+			changelogLoading: 'Chargement du changelog depuis le portail…',
+			changelogError: 'Changelog indisponible : le portail ne répond pas.',
 			replacesPatch: 'Remplace un patch',
 			replacesPatchHint: 'La {from} est un mod patché : cette version officielle pourrait le rendre inutile.',
 			replacesPatchText: 'La {from} est une version patchée par le serveur. La {to} publiée sur le portail contient peut-être la correction : vérifiez son changelog avant de remplacer le patch.',
@@ -867,6 +871,7 @@ export default {
 			liveTitle: 'Pack of the running game (“{save}”)',
 			liveDistributed: 'The server saves the game before the change. Players keep receiving the current revision’s mods until the restart.',
 			liveStopped: 'The server is stopped: the new revision will be used at the next start.',
+			liveNextRestart: 'The change is saved right away but only takes effect at the next server restart. Until then the game keeps running and players receive the current mods.',
 			sections: {
 				changes: 'Changes',
 				warnings: 'Warnings',
@@ -951,6 +956,7 @@ export default {
 				title: 'Revision r{revision} applied',
 				restored: 'r{from} restored as r{revision}',
 				noRestart: 'It will be used at the next start.',
+				nextRestart: 'Takes effect at the next server restart.',
 				restart: {
 					now: 'Server restart in 60 s.',
 					empty: 'Restart scheduled as soon as the server is empty.',
@@ -1021,6 +1027,8 @@ export default {
 			select: 'Select {name}',
 			showChangelog: 'Show changelog',
 			hideChangelog: 'Hide changelog',
+			changelogLoading: 'Loading the changelog from the portal…',
+			changelogError: 'Changelog unavailable: the portal is not responding.',
 			replacesPatch: 'Replaces a patch',
 			replacesPatchHint: '{from} is a patched mod: this official version may make it unnecessary.',
 			replacesPatchText: '{from} is a version patched by the server. {to}, published on the portal, may contain the fix: check its changelog before replacing the patch.',

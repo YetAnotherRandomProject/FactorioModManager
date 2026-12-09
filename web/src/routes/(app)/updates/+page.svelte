@@ -33,6 +33,8 @@
 	import type { UpdateProposal } from '#lib/mock/types.ts';
 	import { Alert, Badge, Button, Checkbox, EmptyState, IconButton, PageHeader, Panel, ProgressBar, Segmented, Tooltip, toast } from '#lib/ui/index.ts';
 	import Changelog from '../modpacks/Changelog.svelte';
+	import { fetchChangelog } from '#lib/api/live.svelte.ts';
+	import type { ChangelogEntry } from '#lib/mock/modpacks-majs.ts';
 	import { PORTAL_STATUS, tm } from '../modpacks/labels.ts';
 	import { packs } from '../modpacks/packs.svelte.ts';
 
@@ -40,6 +42,22 @@
 
 	let view = $state<View>('open');
 	let expanded = $state<Record<number, boolean>>({});
+	/** Mode réel : changelogs chargés à la demande depuis le portail (null : indisponible). */
+	let logs = $state<Record<string, ChangelogEntry[] | null | undefined>>({});
+	const logKey = (p: UpdateProposal): string => `${p.name}|${p.fromVersion}|${p.toVersion}`;
+
+	function toggle(p: UpdateProposal): void {
+		const open = !expanded[p.id];
+		expanded[p.id] = open;
+		const k = logKey(p);
+		if (open && mode.live && logs[k] === undefined) {
+			logs[k] = undefined;
+			fetchChangelog(p.name, p.fromVersion, p.toVersion).then(
+				(e) => (logs[k] = e),
+				() => (logs[k] = null)
+			);
+		}
+	}
 	let selection = $state<Record<number, boolean>>({});
 	let checking = $state(false);
 
@@ -180,7 +198,7 @@
 									{#if view === 'open' && canEdit}
 										<Checkbox bind:checked={() => !!selection[p.id], (v) => (selection[p.id] = v)} ariaLabel={tm('updates.select', { name: p.name })} />
 									{/if}
-									<IconButton icon={isOpen ? ChevronDown : ChevronRight} label={isOpen ? tm('updates.hideChangelog') : tm('updates.showChangelog')} size="sm" onclick={() => (expanded[p.id] = !isOpen)} />
+									<IconButton icon={isOpen ? ChevronDown : ChevronRight} label={isOpen ? tm('updates.hideChangelog') : tm('updates.showChangelog')} size="sm" onclick={() => toggle(p)} />
 									<span class="name">
 										<span class="strong">{title(p.name)}</span>
 										<span class="mono dim small">{p.name}</span>
@@ -210,7 +228,15 @@
 									<div class="details">
 										{#if p.replacesPatch}<Alert kind="info" compact>{tm('updates.replacesPatchText', { from: p.fromVersion, to: p.toVersion })}</Alert>{/if}
 										{#if p.newDeps.length}<Alert kind="info" compact>{tm('updates.newDepsText', { deps: p.newDeps.join(', ') })}</Alert>{/if}
-										<Changelog entries={p.changelog} maxHeight="220px" />
+										{#if !mode.live}
+											<Changelog entries={p.changelog} maxHeight="220px" />
+										{:else if logs[logKey(p)] === undefined}
+											<p class="dim small">{tm('updates.changelogLoading')}</p>
+										{:else if logs[logKey(p)] === null}
+											<Alert kind="warn" compact>{tm('updates.changelogError')}</Alert>
+										{:else}
+											<Changelog entries={logs[logKey(p)] ?? []} maxHeight="220px" />
+										{/if}
 									</div>
 								{/if}
 							</li>

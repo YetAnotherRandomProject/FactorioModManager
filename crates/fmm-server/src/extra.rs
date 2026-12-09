@@ -38,6 +38,7 @@ pub fn routes() -> Router<App> {
         .route("/public/mods/{file}", get(public_mod_file))
         .route("/portal/search", get(portal_search))
         .route("/portal/mods/{name}", get(portal_mod))
+        .route("/portal/mods/{name}/changelog", get(portal_changelog))
         .route("/updates", get(updates))
         .route("/saves/{id}/mods", put(save_mods_put))
         .route("/games/new", post(new_game))
@@ -222,13 +223,17 @@ fn mtime(path: &std::path::Path) -> u64 {
         .unwrap_or(0)
 }
 
-/// Mods de la partie en cours (ceux que le serveur distribue).
+/// Mods de la partie en cours (ceux que le serveur distribue) : la liste figée au lancement, pas
+/// celle de la save, qui peut avoir changé depuis pour le prochain démarrage.
 fn running_mods(app: &App) -> Option<(SaveRec, Vec<SaveMod>)> {
     let st = app.game.state();
     if st.status == Status::Stopped {
         return None;
     }
-    let save = app.db().saves.iter().find(|s| Some(&s.id) == st.save_id.as_ref()).cloned()?;
+    let mut save = app.db().saves.iter().find(|s| Some(&s.id) == st.save_id.as_ref()).cloned()?;
+    if let Some(launched) = st.mods {
+        save.mods = launched;
+    }
     let mods = save.mods.iter().filter(|m| m.enabled && m.status == ModStatus::Present).cloned().collect();
     Some((save, mods))
 }
@@ -317,6 +322,9 @@ async fn repo_delete(State(app): State<App>, u: User, Path((name, version)): Pat
         .collect();
     if !used.is_empty() {
         return Err(ApiError::conflict(format!("utilisé par : {}", used.join(", "))));
+    }
+    if running_mods(&app).is_some_and(|(_, m)| m.iter().any(|m| m.name == name && m.wanted() == version)) {
+        return Err(ApiError::conflict("distribué par la partie en cours jusqu'à son redémarrage"));
     }
     let v: Version = version.parse().map_err(|_| ApiError::bad("version invalide"))?;
     let st = store(&app)?;
@@ -435,6 +443,103 @@ async fn portal_search(State(app): State<App>, _u: User, Query(q): Query<SearchQ
     .map_err(blocking_err)?
     .map_err(|e| ApiError::bad(format!("portail injoignable : {e:#}")))?;
     Ok(Json(json!({ "results": list })))
+}
+
+#[derive(Deserialize)]
+struct ChangelogQuery {
+    /// Version actuelle (exclue) ; absente : tout jusqu'à `to`.
+    from: Option<String>,
+    to: Option<String>,
+}
+
+/// Changelog d'un mod entre deux versions, tiré du changelog.txt publié sur le portail.
+async fn portal_changelog(
+    State(app): State<App>,
+    _u: User,
+    Path(name): Path<String>,
+    Query(q): Query<ChangelogQuery>,
+) -> ApiResult {
+    let a = app.clone();
+    let full = tokio::task::spawn_blocking(move || portal(&a)?.full(&name))
+        .await
+        .map_err(blocking_err)?
+        .map_err(|e| ApiError::bad(format!("portail injoignable : {e:#}")))?;
+    let from: Option<Version> = q.from.as_deref().and_then(|v| v.parse().ok());
+    let to: Option<Version> = q.to.as_deref().and_then(|v| v.parse().ok());
+    let entries: Vec<Value> = parse_changelog(full.changelog.as_deref().unwrap_or(""))
+        .into_iter()
+        .filter(|(v, _)| {
+            let Ok(v) = v.parse::<Version>() else { return false };
+            from.as_ref().is_none_or(|f| v > *f) && to.as_ref().is_none_or(|t| v <= *t)
+        })
+        .map(|(version, lines)| {
+            let lines: Vec<Value> = lines.into_iter().map(|(kind, text)| json!({ "kind": kind, "text": text })).collect();
+            json!({ "version": version, "lines": lines })
+        })
+        .collect();
+    Ok(Json(json!({ "entries": entries })))
+}
+
+/// Découpe un changelog.txt au format Factorio : blocs « Version: x », catégories (« Bugfixes: »,
+/// « Features: »…), entrées « - texte » éventuellement sur plusieurs lignes.
+fn parse_changelog(text: &str) -> Vec<(String, Vec<(&'static str, String)>)> {
+    let mut out: Vec<(String, Vec<(&'static str, String)>)> = Vec::new();
+    let mut kind: &'static str = "change";
+    for raw in text.lines() {
+        let line = raw.trim_end();
+        let t = line.trim();
+        if t.is_empty() || t.starts_with("---") || t.starts_with("Date:") {
+            continue;
+        }
+        if let Some(v) = t.strip_prefix("Version:") {
+            out.push((v.trim().to_string(), Vec::new()));
+            kind = "change";
+            continue;
+        }
+        let Some((_, lines)) = out.last_mut() else { continue };
+        if let Some(text) = t.strip_prefix("- ").or_else(|| t.strip_prefix('-')) {
+            lines.push((kind, text.trim().to_string()));
+        } else if t.ends_with(':') && !line.starts_with("    ") {
+            let c = t.trim_end_matches(':').to_lowercase();
+            kind = if c.contains("bug") || c.contains("fix") {
+                "fix"
+            } else if c.contains("major") || c.contains("important") || c.contains("breaking") {
+                "important"
+            } else if c.contains("feature") {
+                "feature"
+            } else {
+                "change"
+            };
+        } else if let Some((_, last)) = lines.last_mut() {
+            last.push(' ');
+            last.push_str(t);
+        }
+    }
+    out.retain(|(_, l)| !l.is_empty());
+    out
+}
+
+#[cfg(test)]
+#[test]
+fn parses_changelog() {
+    let txt = "---------------------------------------------------------------------------------------------------
+Version: 1.13.5
+Date: 2026-12-01
+  Bugfixes:
+    - Fixed a crash
+      when loading.
+  Features:
+    - New thing
+---------------------------------------------------------------------------------------------------
+Version: 1.13.4
+  Major Features:
+    - Big
+";
+    let c = parse_changelog(txt);
+    assert_eq!(c.len(), 2);
+    assert_eq!(c[0].0, "1.13.5");
+    assert_eq!(c[0].1, vec![("fix", "Fixed a crash when loading.".to_string()), ("feature", "New thing".to_string())]);
+    assert_eq!(c[1].1, vec![("important", "Big".to_string())]);
 }
 
 async fn portal_mod(State(app): State<App>, _u: User, Path(name): Path<String>) -> ApiResult {
@@ -561,10 +666,10 @@ async fn save_mods_put(State(app): State<App>, u: User, Path(id): Path<String>, 
             return Err(ApiError::bad(format!("version invalide pour {}", w.name)));
         }
     }
+    // Partie en cours : la nouvelle liste ne sert qu'au prochain démarrage (le serveur et la
+    // distribution aux joueurs gardent les mods figés au lancement, cf. `running_mods`).
     let st = app.game.state();
-    if st.save_id.as_deref() == Some(&id) && st.status != Status::Stopped {
-        return Err(ApiError::conflict("arrêtez la partie avant de changer ses mods"));
-    }
+    let pending_restart = st.save_id.as_deref() == Some(&id) && st.status != Status::Stopped;
     let rec = app.update(|db| {
         let s = db.saves.iter_mut().find(|s| s.id == id)?;
         let mut changes = Vec::new();
@@ -603,11 +708,16 @@ async fn save_mods_put(State(app): State<App>, u: User, Path(id): Path<String>, 
         Some((s.clone(), changes))
     })?;
     let (rec, changes) = rec.ok_or_else(|| ApiError::not_found("save"))?;
-    app.audit(user(&u), "pack.change", &rec.name, json!({ "changes": changes.join(", ") }));
+    app.audit(user(&u), "pack.change", &rec.name, json!({ "changes": changes.join(", "), "next_restart": pending_restart }));
+    if pending_restart && !changes.is_empty() {
+        app.game.push("manager", format!("Mods de la save modifiés : effectifs au prochain redémarrage ({})", changes.join(", ")));
+    }
     if !rec.ready() && !app.db().settings.factorio_token.is_empty() {
         start_resolve(&app, id);
     }
-    Ok(Json(save_json(&app, &rec)))
+    let mut v = save_json(&app, &rec);
+    v["pending_restart"] = json!(pending_restart);
+    Ok(Json(v))
 }
 
 // ---------------------------------------------------------------- nouvelle partie

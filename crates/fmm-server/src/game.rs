@@ -41,6 +41,10 @@ pub struct GameState {
     pub last_exit: Option<String>,
     #[serde(skip)]
     pub rcon: Option<(u16, String)>,
+    /// Mods avec lesquels la partie a été lancée : ceux que le serveur distribue jusqu'à son
+    /// arrêt, même si la liste de la save change entre-temps (effective au prochain démarrage).
+    #[serde(skip)]
+    pub mods: Option<Vec<crate::state::SaveMod>>,
     #[serde(skip)]
     pid: Option<u32>,
     #[serde(skip)]
@@ -89,6 +93,7 @@ impl Game {
                 players: vec![],
                 last_exit: None,
                 rcon: None,
+                mods: None,
                 pid: None,
                 generation: 0,
             }),
@@ -147,6 +152,75 @@ impl Game {
             self.push("error", message);
         }
     }
+}
+
+/// Repère les grandes étapes du chargement de Factorio dans sa sortie, pour afficher
+/// l'avancement d'un démarrage (plusieurs minutes avec un gros modpack) sans le détail.
+#[derive(Default)]
+pub struct Steps {
+    last: Option<&'static str>,
+}
+
+impl Steps {
+    /// Message à afficher quand une nouvelle étape commence.
+    pub fn feed(&mut self, line: &str) -> Option<String> {
+        let (key, msg) = step_of(line)?;
+        if self.last == Some(key) {
+            return None;
+        }
+        self.last = Some(key);
+        Some(msg)
+    }
+}
+
+fn step_of(line: &str) -> Option<(&'static str, String)> {
+    let at = line.split_whitespace().next().and_then(|t| t.parse::<f64>().ok());
+    let at = at.map(|t| format!(" ({t:.0} s)")).unwrap_or_default();
+    let (key, msg): (&'static str, String) = if line.contains("Loading mod settings ") {
+        ("settings", "lecture des réglages des mods".into())
+    } else if line.contains("Loading mod ") && line.contains("(data.lua)") {
+        ("data", "chargement des mods, étape data".into())
+    } else if line.contains("Loading mod ") && line.contains("(data-updates.lua)") {
+        ("updates", "chargement des mods, étape data-updates".into())
+    } else if line.contains("Loading mod ") && line.contains("(data-final-fixes.lua)") {
+        ("final", "chargement des mods, étape data-final-fixes".into())
+    } else if line.contains("Checksum of ") {
+        ("checksum", "calcul des sommes de contrôle des mods".into())
+    } else if line.contains("Prototype list checksum") {
+        ("protos", "prototypes prêts, préparation des sprites".into())
+    } else if line.contains("Factorio initialised") {
+        ("init", "Factorio initialisé".into())
+    } else if let Some(rest) = line.split("Loading map ").nth(1) {
+        let bytes = rest.rsplit(": ").next().and_then(|b| b.split_whitespace().next()).and_then(|b| b.parse::<f64>().ok());
+        let size = bytes.map(|b| format!(" ({:.0} Mo)", b / 1e6)).unwrap_or_default();
+        ("map", format!("chargement de la carte{size}"))
+    } else if line.contains("Loading script.dat") {
+        ("script", "chargement de l'état des scripts des mods".into())
+    } else if line.contains("Starting RCON interface") {
+        ("ready", "partie prête, les joueurs peuvent se connecter".into())
+    } else {
+        return None;
+    };
+    Some((key, format!("{msg}{at}")))
+}
+
+/// Numéro du dernier démarrage, pour arrêter le message périodique d'un démarrage précédent.
+pub static LAUNCH_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Pendant tout le démarrage, rappelle toutes les 20 s qu'il est en cours et depuis combien de temps.
+pub fn spawn_heartbeat(app: &App, started: std::time::Instant) {
+    use std::sync::atomic::Ordering;
+    let seq = LAUNCH_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
+    let app = app.clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(20)).await;
+            if LAUNCH_SEQ.load(Ordering::SeqCst) != seq || app.game.state().status != Status::Starting {
+                break;
+            }
+            app.game.push("manager", format!("Démarrage toujours en cours ({} s)…", started.elapsed().as_secs()));
+        }
+    });
 }
 
 fn free_port() -> Result<u16> {
@@ -240,6 +314,7 @@ pub async fn start(app: &App, l: Launch) -> Result<()> {
         cmd.arg("--use-server-whitelist").arg("--server-whitelist").arg(l.run_dir.join("server-whitelist.json"));
     }
     let mut child = cmd.spawn().with_context(|| format!("lancement de {}", l.exe.display()))?;
+    let launched_mods = app.db().saves.iter().find(|s| s.id == l.save_id).map(|s| s.mods.clone());
     let generation = {
         let mut st = game.state.lock().unwrap();
         st.generation += 1;
@@ -247,6 +322,7 @@ pub async fn start(app: &App, l: Launch) -> Result<()> {
         st.version = Some(l.version.clone());
         st.started_at = Some(now());
         st.rcon = Some((port, password));
+        st.mods = launched_mods;
         st.generation
     };
     *game.stdin.lock().unwrap() = child.stdin.take();
@@ -256,7 +332,9 @@ pub async fn start(app: &App, l: Launch) -> Result<()> {
         let app = app.clone();
         tokio::spawn(async move {
             let mut lines = BufReader::new(out).lines();
+            let mut steps = Steps::default();
             while let Ok(Some(line)) = lines.next_line().await {
+                let step = if app.game.state().status == Status::Starting { steps.feed(&line) } else { None };
                 let kind = classify(&line);
                 if kind == "join"
                     && let Some(p) = player_after(&line, "[JOIN]")
@@ -301,6 +379,9 @@ pub async fn start(app: &App, l: Launch) -> Result<()> {
                     crate::notify::send(&app, "start", &[("save", &crate::notify::save_name(&app, &id)), ("version", &version)]);
                 }
                 app.game.push(kind, line);
+                if let Some(m) = step {
+                    app.game.push("manager", format!("Démarrage : {m}"));
+                }
             }
         });
     }
@@ -331,6 +412,7 @@ pub async fn start(app: &App, l: Launch) -> Result<()> {
                 st.status = Status::Stopped;
                 st.pid = None;
                 st.rcon = None;
+                st.mods = None;
                 st.players.clear();
                 st.last_exit = Some(msg.clone());
             }
@@ -466,6 +548,19 @@ pub async fn rcon(app: &App, command: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn detects_steps() {
+        let mut s = Steps::default();
+        assert_eq!(s.feed("   0.171 Loading mod settings Foo 1.2.1 (settings.lua)").as_deref(), Some("lecture des réglages des mods (0 s)"));
+        assert_eq!(s.feed("   0.180 Loading mod settings Bar 1.0.0 (settings.lua)"), None);
+        assert!(s.feed("   5.3 Loading mod Foo 1.0 (data.lua)").unwrap().contains("data"));
+        assert_eq!(
+            s.feed("  67.811 Loading map /data/saves/x/save.zip: 214611684 bytes.").as_deref(),
+            Some("chargement de la carte (215 Mo) (68 s)")
+        );
+        assert_eq!(s.feed("hello"), None);
+    }
 
     #[test]
     fn parses_players() {

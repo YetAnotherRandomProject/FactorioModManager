@@ -3,6 +3,7 @@
 	bouton rapide), langue, mode compact et compte connecté.
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import { goto } from '$app/navigation';
 	import { LogOut, Menu as MenuIcon, Play, Rows3, Rows4, Share2, Square, UserRound } from '@lucide/svelte';
 	import { formatDuration, i18n, setLocale, t, type Locale } from '#lib/i18n/index.ts';
@@ -124,14 +125,16 @@
 					<div class="account">
 						<p class="muted">{t('nav.topbar.signedInAs', { name: session.account?.username ?? '' })}</p>
 						<Badge status="info">{t(`common.roles.${session.role}`)}</Badge>
-						<p class="demo-label">{t('nav.topbar.demoRole')}</p>
-						<div class="roles">
-							{#each ROLES as role (role)}
-								<Button size="sm" variant={session.role === role ? 'primary' : 'default'} onclick={() => changeRole(role)}>
-									{t(`common.roles.${role}`)}
-								</Button>
-							{/each}
-						</div>
+						{#if !mode.live}
+							<p class="demo-label">{t('nav.topbar.demoRole')}</p>
+							<div class="roles">
+								{#each ROLES as role (role)}
+									<Button size="sm" variant={session.role === role ? 'primary' : 'default'} onclick={() => changeRole(role)}>
+										{t(`common.roles.${role}`)}
+									</Button>
+								{/each}
+							</div>
+						{/if}
 						<hr />
 						<Button
 							variant="ghost"

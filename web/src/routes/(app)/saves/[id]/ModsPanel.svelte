@@ -4,6 +4,7 @@
 	La colonne Source indique d'où les joueurs obtiendront le fichier (portail, serveur, patché).
 -->
 <script lang="ts">
+	import { mode } from '#lib/api/mode.ts';
 	import { Boxes, Globe, Server, Wrench } from '@lucide/svelte';
 	import { formatDate, shortHash, t } from '#lib/i18n/index.ts';
 	import { SAVE_LAST_RUNS, modFile } from '#lib/mock/core.ts';
@@ -31,6 +32,36 @@
 	const all = $derived(compareMods(header, other));
 	const rows = $derived(onlyDiff ? all.filter((r) => r.kind !== 'same') : all);
 	const diffCount = $derived(all.filter((r) => r.kind !== 'same').length);
+
+	/* Mode réel : pas d'historique des lancements ; on montre ce que le serveur chargera. */
+	const BUILTIN = new Set(['base', 'core', 'space-age', 'quality', 'elevated-rails', 'recycler']);
+	type LiveState = 'present' | 'missing' | 'nearest' | 'disabled' | 'builtin';
+	interface LiveRow {
+		name: string;
+		header: string;
+		crc: number | null;
+		loaded: string | null;
+		sha1: string | null;
+		state: LiveState;
+	}
+	const liveAll = $derived<LiveRow[]>(
+		save.headerMods.map((h) => {
+			const m = pack?.mods.find((x) => x.name === h.name);
+			const state: LiveState = BUILTIN.has(h.name) ? 'builtin' : !m ? 'missing' : !m.enabled ? 'disabled' : !m.sha1 ? 'missing' : m.version !== h.version ? 'nearest' : 'present';
+			return { name: h.name, header: h.version, crc: h.crc, loaded: m?.enabled ? m.version : null, sha1: m?.sha1 ?? null, state };
+		})
+	);
+	const liveRows = $derived(onlyDiff ? liveAll.filter((r) => r.state !== 'present' && r.state !== 'builtin') : liveAll);
+	const liveIssues = $derived(liveAll.filter((r) => r.state === 'missing').length);
+	const liveStatus: Record<LiveState, Status> = { present: 'ok', missing: 'error', nearest: 'warn', disabled: 'neutral', builtin: 'neutral' };
+	const liveColumns = $derived<Column<LiveRow>[]>([
+		{ key: 'name', label: t('saves.mods.col.mod'), sortable: true, sortValue: (r) => r.name.toLowerCase(), cell: liveNameCell },
+		{ key: 'hv', label: t('saves.mods.col.headerVersion'), value: (r) => r.header, mono: true },
+		{ key: 'hc', label: t('saves.mods.col.headerCrc'), value: (r) => crcHex(r.crc ?? undefined), mono: true, hideOnNarrow: true },
+		{ key: 'lv', label: t('saves.mods.col.loadedVersion'), value: (r) => r.loaded ?? '—', mono: true },
+		{ key: 'sha', label: t('common.fields.sha1'), value: (r) => (r.sha1 ? shortHash(r.sha1) : '—'), mono: true, hideOnNarrow: true },
+		{ key: 'state', label: t('saves.mods.col.state'), cell: liveStateCell, sortable: true, sortValue: (r) => ['missing', 'nearest', 'disabled', 'present', 'builtin'].indexOf(r.state) }
+	]);
 
 	const kindStatus: Record<CompareRow['kind'], Status> = {
 		same: 'ok',
@@ -78,10 +109,35 @@
 	{/if}
 {/snippet}
 
+{#snippet liveNameCell(row: LiveRow)}
+	<span class="strong">{row.name}</span>
+{/snippet}
+
+{#snippet liveStateCell(row: LiveRow)}
+	<Badge status={liveStatus[row.state]}>{t(`saves.mods.live.${row.state}`)}</Badge>
+{/snippet}
+
 {#snippet kindCell(row: CompareRow)}
 	<Badge status={kindStatus[row.kind]}>{t(`saves.compare.kind.${row.kind}`)}</Badge>
 {/snippet}
 
+{#if mode.live}
+<Panel title={t('saves.mods.title')} icon={Boxes} subtitle={t('common.units.mods', { count: liveAll.length })}>
+	{#snippet actions()}
+		<Toggle bind:checked={onlyDiff} size="sm" label={t('saves.mods.live.onlyIssues', { count: liveAll.filter((r) => r.state !== 'present' && r.state !== 'builtin').length })} />
+	{/snippet}
+	<div class="stack">
+		<p class="dim small">{t('saves.mods.live.intro')}</p>
+		{#if liveIssues > 0}
+			<Alert kind="warn" compact>{t('saves.mods.live.missingAlert', { count: liveIssues })}</Alert>
+		{:else}
+			<Alert kind="ok" compact>{t('saves.mods.live.allPresent')}</Alert>
+		{/if}
+		<Table columns={liveColumns} rows={liveRows} rowKey={(r) => r.name} maxHeight="520px" rowClass={(r) => (r.state === 'missing' ? 'error' : r.state === 'nearest' ? 'warn' : '')} emptyText={t('saves.mods.empty')} />
+		<p class="dim small">{t('saves.mods.crcNote')}</p>
+	</div>
+</Panel>
+{:else}
 <Panel title={t('saves.mods.title')} icon={Boxes} subtitle={t('common.units.mods', { count: header.length })}>
 	{#snippet actions()}
 		<Segmented
@@ -115,6 +171,7 @@
 		<p class="dim small">{t('saves.mods.crcNote')}</p>
 	</div>
 </Panel>
+{/if}
 
 <style>
 	.strong {
