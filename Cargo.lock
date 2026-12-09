@@ -1461,7 +1461,7 @@ dependencies = [
 
 [[package]]
 name = "factorio-mod-manager"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1574,7 +1574,7 @@ checksum = "98de4bbd547a563b716d8dfa9aad1cb19bfab00f4fa09a6a4ed21dbcf44ce9c4"
 
 [[package]]
 name = "fmm-core"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "anyhow",
  "flate2",
@@ -1588,7 +1588,7 @@ dependencies = [
 
 [[package]]
 name = "fmm-server"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "anyhow",
  "argon2",
