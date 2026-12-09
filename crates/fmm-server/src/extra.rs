@@ -687,6 +687,9 @@ async fn save_mods_put(State(app): State<App>, u: User, Path(id): Path<String>, 
                 m.enabled = w.enabled;
                 true
             }
+            // Mod intégré absent de la liste (l'interface n'envoie pas forcément `core` ou
+            // `recycler`) : son état ne change pas.
+            None if m.status == ModStatus::Builtin => true,
             None if m.added => {
                 changes.push(format!("{} retiré", m.name));
                 false
@@ -703,6 +706,9 @@ async fn save_mods_put(State(app): State<App>, u: User, Path(id): Path<String>, 
         for w in new {
             changes.push(format!("{} {} ajouté", w.name, w.version));
             s.mods.push(new_mod(w, true));
+        }
+        if s.fix_builtin_deps() {
+            changes.push("recycler réactivé (requis par les DLC)".into());
         }
         saves::refresh_status(&app, s);
         Some((s.clone(), changes))

@@ -320,6 +320,20 @@ impl SaveRec {
     pub fn ready(&self) -> bool {
         !self.creating && self.mods.iter().filter(|m| m.enabled).all(|m| matches!(m.status, ModStatus::Builtin | ModStatus::Present))
     }
+
+    /// Réactive les mods intégrés dont dépendent les DLC actifs (depuis la 2.1, Space Age et
+    /// Quality requièrent `recycler`). Renvoie vrai si la liste a changé.
+    pub fn fix_builtin_deps(&mut self) -> bool {
+        let dlc_on = self.mods.iter().any(|m| m.enabled && matches!(m.name.as_str(), "space-age" | "quality"));
+        let mut changed = false;
+        if dlc_on {
+            for m in self.mods.iter_mut().filter(|m| m.name == "recycler" && !m.enabled) {
+                m.enabled = true;
+                changed = true;
+            }
+        }
+        changed
+    }
 }
 
 /// "2.1.25" -> "2.1".
@@ -421,10 +435,17 @@ pub fn load(cfg: Config) -> Result<App> {
             std::fs::create_dir_all(&d).with_context(|| format!("création de {}", d.display()))?;
         }
         let path = cfg.data.join("state.json");
-        let db: Db = match std::fs::read(&path) {
+        let mut db: Db = match std::fs::read(&path) {
             Ok(b) => serde_json::from_slice(&b).with_context(|| format!("lecture de {}", path.display()))?,
             Err(_) => Db::default(),
         };
+        // Réparation des saves dont `recycler` a été désactivé par erreur (enregistrée à la
+        // prochaine écriture de l'état ; corrigée aussi au lancement en attendant).
+        for s in &mut db.saves {
+            if s.fix_builtin_deps() {
+                tracing::warn!("save {} : recycler réactivé (requis par les DLC actifs)", s.name);
+            }
+        }
         let setup_token = if db.accounts.is_empty() {
             let t = crate::auth::random_token(12);
             tracing::warn!("Aucun compte : ouvrez l'interface web et créez le compte propriétaire avec le jeton de setup {t}");

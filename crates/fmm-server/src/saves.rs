@@ -365,6 +365,9 @@ fn link_mods(app: &App, save: &SaveRec, dir: &Path) -> Result<()> {
 /// Réécrit mod-list.json d'après les choix de l'admin : mods désactivés (dont les DLC) et mods
 /// ajoutés, que --sync-mods ne connaît pas.
 fn apply_mod_choices(mods_dir: &Path, save: &SaveRec) -> Result<()> {
+    let mut save = save.clone();
+    save.fix_builtin_deps();
+    let save = &save;
     let path = mods_dir.join("mod-list.json");
     let mut list: serde_json::Value = std::fs::read(&path)
         .ok()

@@ -1834,7 +1834,9 @@ function wirePacks(): void {
 	};
 	packStore.apply = async (id: string, _preview, after: PackMod[]) => {
 		const saveId = id.replace(/^save-/, '');
-		const builtins = wantedOf(saveId).filter((m) => m.name === 'base' || BUILTINS.includes(m.name as BuiltinMod));
+		// Tous les mods intégrés de la save (base, core, recycler, DLC), pas seulement les DLC affichés.
+		const builtinNames = new Set((apiSaves.find((x) => x.id === saveId)?.mods ?? []).filter((m) => m.status === 'builtin' || m.name === 'base').map((m) => m.name));
+		const builtins = wantedOf(saveId).filter((m) => builtinNames.has(m.name));
 		const mods = [...builtins, ...after.map((m) => ({ name: m.name, version: m.version, enabled: m.enabled }))];
 		if (!(await putSaveMods(saveId, mods))) throw new Error('apply.failed');
 		packStore.discardDraft(id);
