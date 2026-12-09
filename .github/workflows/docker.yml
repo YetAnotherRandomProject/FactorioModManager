@@ -6,7 +6,7 @@
 # Variable facultative :
 #   DOCKERHUB_IMAGE     nom complet de l'image (défaut : <DOCKERHUB_USERNAME>/fmm-server)
 #
-# Étiquettes : push sur master -> master, sha-<court> ; tag vX.Y.Z -> X.Y.Z, X.Y, latest.
+# Étiquettes : push sur master -> latest, master, sha-<court> ; tag vX.Y.Z -> X.Y.Z, X.Y.
 # amd64 et arm64 sont construits sur des runners natifs puis réunis dans un seul manifeste.
 name: Docker
 
@@ -99,6 +99,7 @@ jobs:
           images: ${{ env.IMAGE }}
           tags: |
             type=ref,event=branch
+            type=raw,value=latest,enable={{is_default_branch}}
             type=sha
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
