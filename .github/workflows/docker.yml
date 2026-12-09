@@ -1,0 +1,87 @@
+name: Docker
+
+# Image du serveur manager (deploy/Dockerfile) publiée sur Docker Hub.
+# Secrets du dépôt à créer (Settings > Secrets and variables > Actions) :
+#   DOCKERHUB_USERNAME : compte Docker Hub
+#   DOCKERHUB_TOKEN    : jeton d'accès Docker Hub (Account settings > Personal access tokens, droit Read & Write)
+# Variable facultative DOCKERHUB_IMAGE (ex. moncompte/fmm-server) ; par défaut <DOCKERHUB_USERNAME>/fmm-server.
+#
+# Étiquettes produites :
+#   master          -> latest, master, sha-<court>
+#   autre branche   -> <branche>, sha-<court>
+#   tag v1.2.3      -> 1.2.3, 1.2
+# Sur une pull request, l'image est seulement construite (rien n'est poussé).
+
+on:
+  push:
+    branches: [master, server-manager]
+    tags: ["v*"]
+    paths:
+      - "crates/fmm-core/**"
+      - "crates/fmm-server/**"
+      - "web/**"
+      - "deploy/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/docker.yml"
+  pull_request:
+    paths:
+      - "crates/fmm-core/**"
+      - "crates/fmm-server/**"
+      - "web/**"
+      - "deploy/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/docker.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Build & push
+    runs-on: ubuntu-latest
+    env:
+      PUSH: ${{ github.event_name != 'pull_request' }}
+      IMAGE: ${{ vars.DOCKERHUB_IMAGE || format('{0}/fmm-server', secrets.DOCKERHUB_USERNAME) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        if: env.PUSH == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE || 'fmm-server' }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,format=short
+            type=ref,event=pr
+
+      - name: Build${{ env.PUSH == 'true' && ' & push' || '' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: linux/amd64
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
