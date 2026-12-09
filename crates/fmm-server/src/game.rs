@@ -229,6 +229,8 @@ pub async fn start(app: &App, l: Launch) -> Result<()> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     // Si le manager meurt, le jeu reçoit SIGINT : il sauvegarde et s'arrête.
+    // prctl n'existe que sous Linux (seule cible de production) ; ailleurs, rien.
+    #[cfg(target_os = "linux")]
     unsafe {
         cmd.pre_exec(|| {
             libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGINT);
