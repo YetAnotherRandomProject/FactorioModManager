@@ -150,7 +150,7 @@ interface ApiLog {
 
 export const live = $state({ enabled: false, version: '', error: '' });
 
-const BUILTINS: BuiltinMod[] = ['space-age', 'quality', 'elevated-rails'];
+const BUILTINS: BuiltinMod[] = ['space-age', 'quality', 'elevated-rails', 'recycler'];
 
 function toAccount(a: ApiAccount): Account {
 	return {

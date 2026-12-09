@@ -65,7 +65,7 @@ export function hasBuiltinDlc(version: string): boolean {
 	return compareVersions(version, '2.0.0') >= 0;
 }
 
-export const ALL_DLC: BuiltinMod[] = ['space-age', 'quality', 'elevated-rails'];
+export const ALL_DLC: BuiltinMod[] = ['space-age', 'quality', 'elevated-rails', 'recycler'];
 
 /**
  * Un mod au `factorio_version` donné se charge-t-il dans cette version du jeu ? Même branche ;

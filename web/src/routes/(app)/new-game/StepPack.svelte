@@ -9,7 +9,7 @@
 	import { formatBytes, t } from '#lib/i18n/index.ts';
 	import { modApiOf } from '#lib/mock/new-game.ts';
 	import { saves } from '#lib/mock/saves.svelte.ts';
-	import type { BuiltinMod } from '#lib/mock/types.ts';
+	import { builtinRequiredBy, type BuiltinMod } from '#lib/mock/types.ts';
 	import { Alert, Badge, Button, Checkbox, EmptyState, IconButton, Panel, Segmented, Select, TextInput, Toggle, toast } from '#lib/ui/index.ts';
 	import type { Status } from '#lib/ui/types.ts';
 	import { DLC_LIST, EXTRA_CHECK_KINDS, type Draft, type NgCheck, type NgCheckKind, type PackMode } from './draft.svelte.ts';
@@ -155,12 +155,13 @@
 
 		<Panel title={t('partie-headless-copies.newGame.pack.dlcTitle')} icon={Package}>
 			<div class="stack">
-				{#each DLC_LIST as d (d)}
+				{#each DLC_LIST.filter((d) => d !== 'recycler' || draft.dlcAvailable.includes(d)) as d (d)}
+					{@const requiredBy = d === 'recycler' ? builtinRequiredBy(draft.builtins, d) : undefined}
 					<Toggle
 						checked={draft.builtins[d]}
 						label={t(`common.dlc.${d}`)}
-						description={t(`partie-headless-copies.newGame.pack.dlcHint.${d}`)}
-						disabled={!draft.dlcAvailable.includes(d)}
+						description={requiredBy ? t('saves.dlc.requiredBy', { dlc: t(`common.dlc.${requiredBy}`) }) : t(`partie-headless-copies.newGame.pack.dlcHint.${d}`)}
+						disabled={!draft.dlcAvailable.includes(d) || !!requiredBy}
 						onchange={(on) => draft.setBuiltin(d, on)}
 					/>
 				{/each}

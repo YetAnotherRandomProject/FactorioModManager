@@ -4,6 +4,7 @@
 	case de confirmation pour les commandes qui désactivent les succès.
 -->
 <script lang="ts">
+	import { startPicker } from '#lib/layout/startPicker.svelte.ts';
 	import { Download, Eraser, Play, ScrollText, Search, SquareTerminal, TerminalSquare } from '@lucide/svelte';
 	import { formatDate, t } from '#lib/i18n/index.ts';
 	import { LOG_FILTERS, LOG_FILTER_LEVELS, downloadText, textSize, tm, type LogFilter } from '#lib/mock/console-taches-journal.ts';
@@ -80,12 +81,8 @@
 		toast.success(tm('console.log.downloaded', { file, size: textSize(text) }));
 	}
 
-	async function start() {
-		starting = true;
-		const ok = await server.start();
-		starting = false;
-		if (ok) toast.success(tm('console.notRunning.started'));
-		else toast.error(t('common.errors.instance.busy'));
+	function start() {
+		startPicker.open = true;
 	}
 </script>
 

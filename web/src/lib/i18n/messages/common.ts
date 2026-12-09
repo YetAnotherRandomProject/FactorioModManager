@@ -132,6 +132,7 @@ export default {
 			'space-age': 'Space Age',
 			quality: 'Quality',
 			'elevated-rails': 'Elevated Rails',
+			recycler: 'Recycler',
 			base: 'Jeu de base'
 		},
 		channel: {
@@ -488,6 +489,7 @@ export default {
 			'space-age': 'Space Age',
 			quality: 'Quality',
 			'elevated-rails': 'Elevated Rails',
+			recycler: 'Recycler',
 			base: 'Base game'
 		},
 		channel: {

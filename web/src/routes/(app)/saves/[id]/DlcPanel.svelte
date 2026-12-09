@@ -12,7 +12,7 @@
 	import { saves } from '#lib/mock/saves.svelte.ts';
 	import { dlcIssues } from '#lib/mock/saves.ts';
 	import { session } from '#lib/mock/session.svelte.ts';
-	import { BUILTIN_MODS, type BuiltinMod, type Save } from '#lib/mock/types.ts';
+	import { builtinRequiredBy, builtinsFor, toggleBuiltin, type BuiltinMod, type Save } from '#lib/mock/types.ts';
 	import { latency } from '#lib/mock/util.ts';
 	import { Alert, Button, Panel, Toggle, toast } from '#lib/ui/index.ts';
 
@@ -22,7 +22,7 @@
 
 	let { save }: Props = $props();
 
-	let draft = $state<Record<BuiltinMod, boolean>>({ 'space-age': false, quality: false, 'elevated-rails': false });
+	let draft = $state<Record<BuiltinMod, boolean>>({ 'space-age': false, quality: false, 'elevated-rails': false, recycler: false });
 	let saving = $state(false);
 
 	// Ne repart des valeurs de la save que si elles changent vraiment (le rafraîchissement
@@ -34,7 +34,9 @@
 
 	const pack = $derived(saves.pack(save.packId));
 	const canManage = $derived(session.can('game.manage'));
-	const changed = $derived(BUILTIN_MODS.some((b) => draft[b] !== save.builtins[b]));
+	/** Mods intégrés de la version de la save (Recycler à partir de 2.1). */
+	const available = $derived(builtinsFor(save.gameVersion));
+	const changed = $derived(available.some((b) => draft[b] !== save.builtins[b]));
 	const issues = $derived(dlcIssues(pack?.mods.filter((m) => m.enabled).map((m) => m.name) ?? [], draft));
 	const running = $derived(saves.isActive(save) && server.isRunning);
 
@@ -56,12 +58,14 @@
 <Panel title={t('saves.dlc.title')} icon={Puzzle}>
 	<div class="stack">
 		<p class="dim small">{t('saves.dlc.intro')}</p>
-		{#each BUILTIN_MODS as dlc (dlc)}
+		{#each available as dlc (dlc)}
+			{@const requiredBy = dlc === 'recycler' ? builtinRequiredBy(draft, dlc) : undefined}
 			<Toggle
-				bind:checked={draft[dlc]}
+				checked={draft[dlc]}
+				onchange={(on: boolean) => (draft = toggleBuiltin(draft, dlc, on, available))}
 				label={t(`common.dlc.${dlc}`)}
-				description={t(`saves.dlc.hint.${dlc}`)}
-				disabled={!canManage || save.status === 'error'}
+				description={requiredBy ? t('saves.dlc.requiredBy', { dlc: t(`common.dlc.${requiredBy}`) }) : t(`saves.dlc.hint.${dlc}`)}
+				disabled={!canManage || save.status === 'error' || !!requiredBy}
 			/>
 		{/each}
 		{#if draft['space-age']}

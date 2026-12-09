@@ -470,8 +470,10 @@ export default {
 			hint: {
 				'space-age': 'Planètes, voyage spatial ; inclut Quality et Elevated Rails',
 				quality: 'Paliers de qualité des objets et machines',
-				'elevated-rails': 'Rails surélevés'
+				'elevated-rails': 'Rails surélevés',
+				recycler: 'Recycleur (intégré au jeu depuis la 2.1)'
 			},
+			requiredBy: 'Requis par {dlc}',
 			spaceAgeWarn: 'Chaque joueur doit posséder Space Age pour rejoindre la partie.',
 			changed: 'Les DLC changeront à la prochaine activation, avec une sauvegarde « avant changement de mods ».',
 			changedRunning: 'La partie tourne : le changement prendra effet au prochain démarrage.',
@@ -1294,8 +1296,10 @@ export default {
 			hint: {
 				'space-age': 'Planets and space travel; includes Quality and Elevated Rails',
 				quality: 'Quality tiers for items and machines',
-				'elevated-rails': 'Elevated rails'
+				'elevated-rails': 'Elevated rails',
+				recycler: 'Recycler (built into the game since 2.1)'
 			},
+			requiredBy: 'Required by {dlc}',
 			spaceAgeWarn: 'Every player must own Space Age to join the game.',
 			changed: 'DLCs will change at the next activation, with a “before mod change” safety save.',
 			changedRunning: 'The game is running: the change will take effect at the next start.',

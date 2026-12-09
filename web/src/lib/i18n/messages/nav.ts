@@ -25,6 +25,17 @@ export default {
 			settings: 'Paramètres',
 			accounts: 'Comptes'
 		},
+		start: {
+			title: 'Démarrer le serveur',
+			save: 'Save à lancer',
+			lastStarted: 'lancée le {date}',
+			neverStarted: 'jamais lancée',
+			notReady: 'mods manquants',
+			notReadyText: 'Des mods de cette save manquent encore sur le serveur : téléchargez-les ou remplacez-les depuis l’écran de la save avant de la lancer.',
+			noSave: 'Aucune save sur le serveur',
+			noSaveText: 'Importez une save ou créez une nouvelle partie.',
+			goSaves: 'Voir les saves'
+		},
 		topbar: {
 			server: 'Serveur',
 			activeSave: 'Partie en cours',
@@ -72,6 +83,17 @@ export default {
 			audit: 'Audit log',
 			settings: 'Settings',
 			accounts: 'Accounts'
+		},
+		start: {
+			title: 'Start the server',
+			save: 'Save to start',
+			lastStarted: 'started {date}',
+			neverStarted: 'never started',
+			notReady: 'missing mods',
+			notReadyText: 'Some mods of this save are not on the server yet: download or replace them from the save screen before starting it.',
+			noSave: 'No save on the server',
+			noSaveText: 'Upload a save or create a new game.',
+			goSaves: 'Open saves'
 		},
 		topbar: {
 			server: 'Server',

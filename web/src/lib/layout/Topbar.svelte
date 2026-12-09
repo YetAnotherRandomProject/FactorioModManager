@@ -14,6 +14,8 @@
 	import type { Status } from '#lib/ui/types.ts';
 	import { prefs } from './prefs.svelte.ts';
 	import ServerControlDialog from './ServerControlDialog.svelte';
+	import StartDialog from './StartDialog.svelte';
+	import { startPicker } from './startPicker.svelte.ts';
 
 	interface Props {
 		navOpen?: boolean;
@@ -36,8 +38,8 @@
 	const busy = $derived(server.busyJob);
 	const canControl = $derived(session.can('server.control'));
 
-	async function quickStart() {
-		if (await server.start()) toast.success(t('dashboard.control.started'));
+	function quickStart() {
+		startPicker.open = true;
 	}
 
 	function logout() {
@@ -153,6 +155,7 @@
 </header>
 
 <ServerControlDialog bind:open={stopOpen} mode="stop" />
+<StartDialog />
 
 <style>
 	.topbar {

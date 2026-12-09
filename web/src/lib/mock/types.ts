@@ -9,8 +9,48 @@ export type Role = 'owner' | 'admin' | 'moderator';
 export type Branch = string; // « 2.0 », « 2.1 »
 export type Channel = 'stable' | 'experimental';
 export type Arch = 'x64' | 'arm64';
-export type BuiltinMod = 'space-age' | 'quality' | 'elevated-rails';
-export const BUILTIN_MODS: readonly BuiltinMod[] = ['space-age', 'quality', 'elevated-rails'];
+export type BuiltinMod = 'space-age' | 'quality' | 'elevated-rails' | 'recycler';
+export const BUILTIN_MODS: readonly BuiltinMod[] = ['space-age', 'quality', 'elevated-rails', 'recycler'];
+
+/** Mods intégrés livrés avec une version : aucun avant 2.0, `recycler` à partir de 2.1. */
+export function builtinsFor(version: string): BuiltinMod[] {
+	const [major = 0, minor = 0] = version.split('.').map(Number);
+	if (major < 2) return [];
+	return major > 2 || minor >= 1 ? [...BUILTIN_MODS] : BUILTIN_MODS.filter((b) => b !== 'recycler');
+}
+
+/** Mods intégrés requis par un autre mod intégré (comme dans le jeu). */
+const BUILTIN_DEPS: Partial<Record<BuiltinMod, BuiltinMod[]>> = {
+	'space-age': ['quality', 'elevated-rails', 'recycler'],
+	quality: ['recycler']
+};
+
+/**
+ * Bascule un mod intégré en gardant les dépendances cohérentes : activer Space Age active ce
+ * qu'il requiert, désactiver Recycler désactive ce qui en dépend. `available` limite aux mods
+ * intégrés de la version (pas de `recycler` en 2.0).
+ */
+export function toggleBuiltin(
+	current: Record<BuiltinMod, boolean>,
+	mod: BuiltinMod,
+	on: boolean,
+	available: readonly BuiltinMod[] = BUILTIN_MODS
+): Record<BuiltinMod, boolean> {
+	const next = { ...current };
+	const set = (m: BuiltinMod, v: boolean): void => {
+		if (next[m] === v || (v && !available.includes(m))) return;
+		next[m] = v;
+		if (v) (BUILTIN_DEPS[m] ?? []).forEach((d) => set(d, true));
+		else (Object.keys(BUILTIN_DEPS) as BuiltinMod[]).filter((k) => BUILTIN_DEPS[k]?.includes(m)).forEach((k) => set(k, false));
+	};
+	set(mod, on);
+	return next;
+}
+
+/** Mod intégré imposé par un autre mod intégré actif (son interrupteur est verrouillé). */
+export function builtinRequiredBy(current: Record<BuiltinMod, boolean>, mod: BuiltinMod): BuiltinMod | undefined {
+	return (Object.keys(BUILTIN_DEPS) as BuiltinMod[]).find((k) => current[k] && BUILTIN_DEPS[k]?.includes(mod));
+}
 
 export type InstanceState = 'stopped' | 'starting' | 'running' | 'stopping' | 'saving' | 'crashed';
 

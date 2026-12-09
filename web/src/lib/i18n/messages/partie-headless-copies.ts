@@ -330,7 +330,8 @@ export default {
 				dlcHint: {
 					'space-age': 'Active aussi Quality et Elevated Rails.',
 					quality: 'Qualité des objets et des machines.',
-					'elevated-rails': 'Rails surélevés.'
+					'elevated-rails': 'Rails surélevés.',
+					recycler: 'Recycleur, intégré au jeu depuis la 2.1.'
 				},
 				dlcNote: 'Les joueurs devront posséder les DLC activés. Ce choix est enregistré dans la save.',
 				dlcOn: '{dlc} activé.',
@@ -874,7 +875,8 @@ export default {
 				dlcHint: {
 					'space-age': 'Also enables Quality and Elevated Rails.',
 					quality: 'Quality of items and machines.',
-					'elevated-rails': 'Elevated rails.'
+					'elevated-rails': 'Elevated rails.',
+					recycler: 'Recycler, built into the game since 2.1.'
 				},
 				dlcNote: 'Players will need to own the enabled DLC. This choice is stored in the save.',
 				dlcOn: '{dlc} enabled.',

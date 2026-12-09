@@ -1,5 +1,6 @@
 <!-- Tableau de bord : état de l'instance et pilotage (démarrer, arrêter, redémarrer, sauvegarder). -->
 <script lang="ts">
+	import { startPicker } from '#lib/layout/startPicker.svelte.ts';
 	import { mode } from '#lib/api/mode.ts';
 	import { Bug, Play, RotateCw, Save as SaveIcon, Server, Share2, Square } from '@lucide/svelte';
 	import { formatDate, formatDuration, t } from '#lib/i18n/index.ts';
@@ -36,8 +37,8 @@
 		dialogOpen = true;
 	}
 
-	async function start() {
-		if (await server.start()) toast.success(t('dashboard.control.started'));
+	function start() {
+		startPicker.open = true;
 	}
 
 	async function saveNow() {

@@ -89,7 +89,7 @@ export const ACCOUNTS: readonly Account[] = [
 
 /* ------------------------------------------------------------------ Headless */
 
-const ALL_BUILTINS: BuiltinMod[] = ['space-age', 'quality', 'elevated-rails'];
+const ALL_BUILTINS: BuiltinMod[] = ['space-age', 'quality', 'elevated-rails', 'recycler'];
 
 export const HEADLESS_INSTALLS: readonly HeadlessInstall[] = [
 	{ id: 1, branch: '2.0', version: '2.0.77', channel: 'stable', arch: 'x64', state: 'ready', installedAt: ago({ d: 61 }), size: 512 * MiB, builtins: ALL_BUILTINS },
@@ -303,7 +303,7 @@ function headerOf(pack: Pack, overrides: Record<string, string> = {}): HeaderMod
 }
 
 function builtins(sa: boolean, quality: boolean, rails: boolean): Record<BuiltinMod, boolean> {
-	return { 'space-age': sa, quality, 'elevated-rails': rails };
+	return { 'space-age': sa, quality, 'elevated-rails': rails, recycler: sa || quality };
 }
 
 export const SAVES: readonly Save[] = [

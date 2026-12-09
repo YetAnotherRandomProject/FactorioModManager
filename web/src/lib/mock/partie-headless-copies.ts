@@ -8,7 +8,7 @@
  * les branches publiées du headless Linux (0.13 à 2.2), y compris la 1.1 de « Archive 2023 ».
  */
 import { BYTES, MOD_FILES, SAVES, SERVER, modFile } from './core.ts';
-import type { BuiltinMod, Channel, ModFile, PackMod, Save } from './types.ts';
+import { builtinsFor, type BuiltinMod, type Channel, type ModFile, type PackMod, type Save } from './types.ts';
 import { ago } from './util.ts';
 
 const { MiB, GiB } = BYTES;
@@ -127,9 +127,9 @@ export function releasesOfBranch(branch: string): ReleaseInfo[] {
 	return RELEASES.filter((r) => r.branch === branch).sort((a, b) => compareVersions(b.version, a.version));
 }
 
-/** Mods intégrés livrés avec une version (les DLC et elevated-rails n'existent qu'à partir de 2.0). */
+/** Mods intégrés livrés avec une version (DLC à partir de 2.0, `recycler` à partir de 2.1). */
 export function builtinsOf(version: string): BuiltinMod[] {
-	return compareVersions(version, '2.0.0') >= 0 ? ['space-age', 'quality', 'elevated-rails'] : [];
+	return builtinsFor(version);
 }
 
 /** Dernière vérification de factorio.com (vérification nocturne). */
