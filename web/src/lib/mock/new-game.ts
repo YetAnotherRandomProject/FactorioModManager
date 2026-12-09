@@ -10,7 +10,7 @@
  * Aucun état ici (l'état du brouillon vit dans `routes/(app)/new-game/draft.svelte.ts`).
  */
 import { BYTES, MOD_FILES, PACKS, modFile } from './core.ts';
-import { RELEASES, branchOf, compareVersions, type Autoplace, type DraftMod, type MapGenForm, type MapSettingsForm } from './partie-headless-copies.ts';
+import { RELEASES, branchOf, builtinsOf, compareVersions, type Autoplace, type DraftMod, type MapGenForm, type MapSettingsForm } from './partie-headless-copies.ts';
 import type { BuiltinMod, Channel } from './types.ts';
 import { portalHooks } from './modpacks-majs.ts';
 import { ago } from './util.ts';
@@ -65,7 +65,13 @@ export function hasBuiltinDlc(version: string): boolean {
 	return compareVersions(version, '2.0.0') >= 0;
 }
 
-export const ALL_DLC: BuiltinMod[] = ['space-age', 'quality', 'elevated-rails'];
+export const ALL_DLC: BuiltinMod[] = ['space-age', 'quality', 'elevated-rails', 'recycler'];
+
+/** Mods intégrés d'une version, tous activés (valeur par défaut d'une nouvelle partie). */
+export function allDlcOn(version: string): Record<BuiltinMod, boolean> {
+	const on = builtinsOf(version);
+	return { 'space-age': on.includes('space-age'), quality: on.includes('quality'), 'elevated-rails': on.includes('elevated-rails'), recycler: on.includes('recycler') };
+}
 
 /**
  * Un mod au `factorio_version` donné se charge-t-il dans cette version du jeu ? Même branche ;

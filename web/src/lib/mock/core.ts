@@ -303,7 +303,7 @@ function headerOf(pack: Pack, overrides: Record<string, string> = {}): HeaderMod
 }
 
 function builtins(sa: boolean, quality: boolean, rails: boolean): Record<BuiltinMod, boolean> {
-	return { 'space-age': sa, quality, 'elevated-rails': rails };
+	return { 'space-age': sa, quality, 'elevated-rails': rails, recycler: false };
 }
 
 export const SAVES: readonly Save[] = [

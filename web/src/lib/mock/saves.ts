@@ -139,7 +139,8 @@ export const SCENARIO_VERSION = '2.1.25';
 export const SCENARIO_BUILTINS: Record<BuiltinMod, boolean> = {
 	'space-age': true,
 	quality: true,
-	'elevated-rails': false
+	'elevated-rails': false,
+	recycler: true
 };
 
 export interface ScenarioMod {

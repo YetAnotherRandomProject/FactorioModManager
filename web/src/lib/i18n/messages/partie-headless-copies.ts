@@ -328,9 +328,10 @@ export default {
 				noSharedText: 'Créez un pack figé ; il pourra être partagé plus tard depuis l’écran Modpacks.',
 				dlcTitle: 'DLC de la save',
 				dlcHint: {
-					'space-age': 'Active aussi Quality et Elevated Rails.',
+					'space-age': 'Active aussi Quality et Elevated Rails (et Recycler en 2.1).',
 					quality: 'Qualité des objets et des machines.',
-					'elevated-rails': 'Rails surélevés.'
+					'elevated-rails': 'Rails surélevés.',
+					recycler: 'Recycleur (2.1) : requis par Quality et Space Age.'
 				},
 				dlcNote: 'Les joueurs devront posséder les DLC activés. Ce choix est enregistré dans la save.',
 				dlcOn: '{dlc} activé.',
@@ -872,9 +873,10 @@ export default {
 				noSharedText: 'Create a frozen pack; it can be shared later from the Modpacks screen.',
 				dlcTitle: 'Save DLC',
 				dlcHint: {
-					'space-age': 'Also enables Quality and Elevated Rails.',
+					'space-age': 'Also enables Quality and Elevated Rails (and Recycler in 2.1).',
 					quality: 'Quality of items and machines.',
-					'elevated-rails': 'Elevated rails.'
+					'elevated-rails': 'Elevated rails.',
+					recycler: 'Recycler (2.1): required by Quality and Space Age.'
 				},
 				dlcNote: 'Players will need to own the enabled DLC. This choice is stored in the save.',
 				dlcOn: '{dlc} enabled.',

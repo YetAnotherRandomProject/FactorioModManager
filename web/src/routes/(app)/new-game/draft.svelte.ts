@@ -8,7 +8,7 @@ import { SERVER, modFile } from '#lib/mock/core.ts';
 import { audit } from '#lib/mock/audit.svelte.ts';
 import { jobs } from '#lib/mock/jobs.svelte.ts';
 import {
-	ALL_DLC,
+	allDlcOn,
 	DEFAULT_AUTOPLACE,
 	GAME_RELEASES,
 	PACK_MAP_PROFILES,
@@ -54,7 +54,9 @@ import {
 	type ModCheck,
 	type ModCheckKind,
 	type ServerSettingKey,
-	type ServerSettingValue
+	type ServerSettingValue,
+	builtinsOf,
+	withDlcRule
 } from '#lib/mock/partie-headless-copies.ts';
 import { saves } from '#lib/mock/saves.svelte.ts';
 import { BUILTIN_MODS, type BuiltinMod, type HeadlessInstall, type Pack, type Save } from '#lib/mock/types.ts';
@@ -140,7 +142,7 @@ export class Draft {
 	packName = $state('');
 	packNameEdited = $state(false);
 	mods = $state<NgMod[]>([]);
-	builtins = $state<Record<BuiltinMod, boolean>>({ 'space-age': true, quality: true, 'elevated-rails': true });
+	builtins = $state<Record<BuiltinMod, boolean>>({ 'space-age': true, quality: true, 'elevated-rails': true, recycler: true });
 	licenseConfirmed = $state(false);
 	/** Identifiants du portail configurés (Paramètres) ; basculable pour la démonstration. */
 	portalConnected = $state(SERVER.credentials.portal.configured);
@@ -206,7 +208,7 @@ export class Draft {
 
 	/** Mods intégrés disponibles dans la version visée. */
 	get dlcAvailable(): BuiltinMod[] {
-		return this.install?.builtins ?? (hasBuiltinDlc(this.version) ? ALL_DLC : []);
+		return this.install?.builtins ?? builtinsOf(this.version);
 	}
 
 	/* ---------------------------------------------------------- dérivés : pack */
@@ -380,10 +382,15 @@ export class Draft {
 
 	setVersion(version: string): void {
 		const prevBranch = this.branch;
+		const prevVersion = this.version;
 		const hadDlc = hasBuiltinDlc(this.version);
 		this.version = version;
-		if (!hasBuiltinDlc(version)) this.builtins = { 'space-age': false, quality: false, 'elevated-rails': false };
-		else if (!hadDlc) this.builtins = { 'space-age': true, quality: true, 'elevated-rails': true };
+		const recyclerBefore = builtinsOf(prevVersion).includes('recycler');
+		if (!hasBuiltinDlc(version) || !hadDlc) this.builtins = allDlcOn(version);
+		else if (builtinsOf(version).includes('recycler') !== recyclerBefore) {
+			// Passage 2.0 <-> 2.1 : recycler suit Quality et Space Age.
+			this.builtins = { ...this.builtins, recycler: builtinsOf(version).includes('recycler') && (this.builtins.quality || this.builtins['space-age']) };
+		}
 		if (this.branch !== prevBranch) {
 			if (this.sourcePackId && !this.sourcePacks.some((p) => p.id === this.sourcePackId)) this.sourcePackId = '';
 			if (!this.sharedPacks.some((p) => p.id === this.sharedPackId)) this.sharedPackId = this.sharedPacks[0]?.id ?? '';
@@ -489,15 +496,9 @@ export class Draft {
 		m.source = 'repo';
 	}
 
-	/** Space Age requiert Quality et Elevated Rails (comme dans le jeu). */
+	/** Dépendances du jeu entre mods intégrés (voir withDlcRule). */
 	setBuiltin(dlc: BuiltinMod, on: boolean): void {
-		const next = { ...this.builtins, [dlc]: on };
-		if (dlc === 'space-age' && on) {
-			next.quality = true;
-			next['elevated-rails'] = true;
-		}
-		if ((dlc === 'quality' || dlc === 'elevated-rails') && !on) next['space-age'] = false;
-		this.builtins = next;
+		this.builtins = withDlcRule(this.builtins, dlc, on, this.version);
 	}
 
 	/* ---------------------------------------------------------- actions : carte */
@@ -622,7 +623,7 @@ export class Draft {
 				state: 'ready',
 				installedAt: Date.now(),
 				size: Math.round(rel.archiveSize * 7.8),
-				builtins: hasBuiltinDlc(rel.version) ? [...ALL_DLC] : []
+				builtins: builtinsOf(rel.version)
 			}
 		];
 		if (!headless.branch(rel.branch)) {
@@ -643,7 +644,7 @@ export class Draft {
 				return undefined;
 			}
 		};
-		const dlc = hasBuiltinDlc(version) ? BUILTIN_MODS.map((b) => ({ name: b, version, enabled: this.builtins[b] })) : [];
+		const dlc = builtinsOf(version).map((b) => ({ name: b, version, enabled: this.builtins[b] }));
 		try {
 			const r = await createGame({
 				name,

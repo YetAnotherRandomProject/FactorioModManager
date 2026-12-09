@@ -14,6 +14,7 @@
 	import { session } from '#lib/mock/session.svelte.ts';
 	import { BUILTIN_MODS, type BuiltinMod, type Save } from '#lib/mock/types.ts';
 	import { latency } from '#lib/mock/util.ts';
+	import { builtinsOf, withDlcRule } from '#lib/mock/partie-headless-copies.ts';
 	import { Alert, Button, Panel, Toggle, toast } from '#lib/ui/index.ts';
 
 	interface Props {
@@ -22,7 +23,7 @@
 
 	let { save }: Props = $props();
 
-	let draft = $state<Record<BuiltinMod, boolean>>({ 'space-age': false, quality: false, 'elevated-rails': false });
+	let draft = $state<Record<BuiltinMod, boolean>>({ 'space-age': false, quality: false, 'elevated-rails': false, recycler: false });
 	let saving = $state(false);
 
 	// Ne repart des valeurs de la save que si elles changent vraiment (le rafraîchissement
@@ -33,6 +34,8 @@
 	});
 
 	const pack = $derived(saves.pack(save.packId));
+	// Mods intégrés de la version de la save ; recycler reste affiché s'il est déjà activé.
+	const available = $derived(BUILTIN_MODS.filter((b) => builtinsOf(save.gameVersion).includes(b) || save.builtins[b]));
 	const canManage = $derived(session.can('game.manage'));
 	const changed = $derived(BUILTIN_MODS.some((b) => draft[b] !== save.builtins[b]));
 	const issues = $derived(dlcIssues(pack?.mods.filter((m) => m.enabled).map((m) => m.name) ?? [], draft));
@@ -56,9 +59,10 @@
 <Panel title={t('saves.dlc.title')} icon={Puzzle}>
 	<div class="stack">
 		<p class="dim small">{t('saves.dlc.intro')}</p>
-		{#each BUILTIN_MODS as dlc (dlc)}
+		{#each available as dlc (dlc)}
 			<Toggle
-				bind:checked={draft[dlc]}
+				checked={draft[dlc]}
+				onchange={(on) => (draft = withDlcRule(draft, dlc, on, save.gameVersion))}
 				label={t(`common.dlc.${dlc}`)}
 				description={t(`saves.dlc.hint.${dlc}`)}
 				disabled={!canManage || save.status === 'error'}

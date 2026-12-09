@@ -286,7 +286,7 @@ class SavesStore {
 			gameVersion: '—',
 			packId: '',
 			settingsSha1,
-			builtins: { 'space-age': false, quality: false, 'elevated-rails': false },
+			builtins: { 'space-age': false, quality: false, 'elevated-rails': false, recycler: false },
 			status: 'analyzing',
 			size: input.file.size,
 			fileSha256: fakeHash(`save:${input.file.name}:${input.file.size}`, 64),

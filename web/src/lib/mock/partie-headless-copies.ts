@@ -127,9 +127,30 @@ export function releasesOfBranch(branch: string): ReleaseInfo[] {
 	return RELEASES.filter((r) => r.branch === branch).sort((a, b) => compareVersions(b.version, a.version));
 }
 
-/** Mods intégrés livrés avec une version (les DLC et elevated-rails n'existent qu'à partir de 2.0). */
+/**
+ * Mods intégrés livrés avec une version : les DLC et elevated-rails à partir de 2.0, recycler
+ * (requis par quality et space-age) à partir de 2.1.
+ */
 export function builtinsOf(version: string): BuiltinMod[] {
-	return compareVersions(version, '2.0.0') >= 0 ? ['space-age', 'quality', 'elevated-rails'] : [];
+	if (compareVersions(version, '2.0.0') < 0) return [];
+	return compareVersions(version, '2.1.0') >= 0 ? ['space-age', 'quality', 'elevated-rails', 'recycler'] : ['space-age', 'quality', 'elevated-rails'];
+}
+
+/**
+ * Bascule un mod intégré en gardant les dépendances du jeu : Space Age requiert Quality et
+ * Elevated Rails ; en 2.1, Quality et Space Age requièrent Recycler.
+ */
+export function withDlcRule(builtins: Record<BuiltinMod, boolean>, dlc: BuiltinMod, on: boolean, version: string): Record<BuiltinMod, boolean> {
+	const next = { ...builtins, [dlc]: on };
+	const recycler = builtinsOf(version).includes('recycler');
+	if (on && dlc === 'space-age') {
+		next.quality = true;
+		next['elevated-rails'] = true;
+	}
+	if (on && recycler && (dlc === 'space-age' || dlc === 'quality')) next.recycler = true;
+	if (!on && (dlc === 'quality' || dlc === 'elevated-rails' || dlc === 'recycler')) next['space-age'] = false;
+	if (!on && dlc === 'recycler') next.quality = false;
+	return next;
 }
 
 /** Dernière vérification de factorio.com (vérification nocturne). */
@@ -245,7 +266,7 @@ export interface DraftMod extends PackMod {
 
 function parseDlcDep(dep: string): { dlc: BuiltinMod; conflict: boolean } | undefined {
 	// `! quality-rocket-parts` vise un mod, pas le DLC `quality` : le nom doit être complet.
-	const m = dep.trim().match(/^(!|~)?\s*(space-age|quality|elevated-rails)\s*(?:[<>=].*)?$/);
+	const m = dep.trim().match(/^(!|~)?\s*(space-age|quality|elevated-rails|recycler)\s*(?:[<>=].*)?$/);
 	return m ? { dlc: m[2] as BuiltinMod, conflict: m[1] === '!' } : undefined;
 }
 

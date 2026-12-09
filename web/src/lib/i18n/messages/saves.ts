@@ -468,9 +468,10 @@ export default {
 			intro: 'Les DLC sont propres à chaque save, même si le pack est partagé.',
 			none: 'Aucun DLC',
 			hint: {
-				'space-age': 'Planètes, voyage spatial ; inclut Quality et Elevated Rails',
+				'space-age': 'Planètes, voyage spatial ; inclut Quality et Elevated Rails (et Recycler en 2.1)',
 				quality: 'Paliers de qualité des objets et machines',
-				'elevated-rails': 'Rails surélevés'
+				'elevated-rails': 'Rails surélevés',
+				recycler: 'Recycleur (2.1) : requis par Quality et Space Age'
 			},
 			spaceAgeWarn: 'Chaque joueur doit posséder Space Age pour rejoindre la partie.',
 			changed: 'Les DLC changeront à la prochaine activation, avec une sauvegarde « avant changement de mods ».',
@@ -1280,9 +1281,10 @@ export default {
 			intro: 'DLCs belong to each save, even when the pack is shared.',
 			none: 'No DLC',
 			hint: {
-				'space-age': 'Planets and space travel; includes Quality and Elevated Rails',
+				'space-age': 'Planets and space travel; includes Quality and Elevated Rails (and Recycler in 2.1)',
 				quality: 'Quality tiers for items and machines',
-				'elevated-rails': 'Elevated rails'
+				'elevated-rails': 'Elevated rails',
+				recycler: 'Recycler (2.1): required by Quality and Space Age'
 			},
 			spaceAgeWarn: 'Every player must own Space Age to join the game.',
 			changed: 'DLCs will change at the next activation, with a “before mod change” safety save.',

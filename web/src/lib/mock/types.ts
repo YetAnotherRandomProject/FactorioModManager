@@ -9,8 +9,8 @@ export type Role = 'owner' | 'admin' | 'moderator';
 export type Branch = string; // « 2.0 », « 2.1 »
 export type Channel = 'stable' | 'experimental';
 export type Arch = 'x64' | 'arm64';
-export type BuiltinMod = 'space-age' | 'quality' | 'elevated-rails';
-export const BUILTIN_MODS: readonly BuiltinMod[] = ['space-age', 'quality', 'elevated-rails'];
+export type BuiltinMod = 'space-age' | 'quality' | 'elevated-rails' | 'recycler';
+export const BUILTIN_MODS: readonly BuiltinMod[] = ['space-age', 'quality', 'elevated-rails', 'recycler'];
 
 export type InstanceState = 'stopped' | 'starting' | 'running' | 'stopping' | 'saving' | 'crashed';
 
