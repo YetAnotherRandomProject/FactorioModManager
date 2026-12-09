@@ -28,6 +28,7 @@ import { RELEASES, builtinsOf, compareVersions, type ReleaseInfo } from '#lib/mo
 import { headless } from '../../routes/(app)/headless/headless.svelte.ts';
 import type { AuditAction, AuditEntry, BranchState, HeadlessInstall } from '#lib/mock/types.ts';
 import { audit } from '#lib/mock/audit.svelte.ts';
+import { toast } from '#lib/ui/toasts.svelte.ts';
 import { repository, type RepoFile } from '../../routes/(app)/mods/repository.svelte.ts';
 import { players, sanitizeName, sanitizeReason } from '../../routes/(app)/players/players.svelte.ts';
 import type { PlayerListEntry, PlayerListKind } from '#lib/mock/types.ts';
@@ -503,6 +504,26 @@ function report(e: unknown): false {
 	return false;
 }
 
+/** Comme report, mais affiche aussi l'erreur : pour les commandes du serveur (démarrer, arrêter…). */
+function reportShown(e: unknown): false {
+	report(e);
+	toast.error(e instanceof Error ? e.message : String(e));
+	return false;
+}
+
+/**
+ * Save à démarrer : l'active, sinon (manager qui vient de démarrer) la dernière jouée
+ * parmi celles qui sont prêtes, sinon la dernière importée.
+ */
+function startTarget(): string {
+	if (server.activeSaveId) return server.activeSaveId;
+	if (apiSaves.length === 0) throw new Error('Aucune save : importez ou créez une partie dans « Saves ».');
+	const ready = apiSaves.filter((s) => s.ready);
+	if (ready.length === 0) throw new Error('Aucune save prête : des mods manquent encore (voir « Saves »).');
+	ready.sort((a, b) => (b.last_played ?? 0) - (a.last_played ?? 0) || b.uploaded_at - a.uploaded_at);
+	return ready[0].id;
+}
+
 async function countdown(options: StopOptions): Promise<void> {
 	if (options.message && server.isRunning) {
 		await api('/console', { method: 'POST', json: { command: options.message } }).catch(() => undefined);
@@ -547,14 +568,14 @@ function wire(): void {
 	};
 
 	server.start = async () => {
-		const id = server.activeSaveId;
-		if (!id) return false;
 		try {
+			const id = startTarget();
 			await api('/game/start', { method: 'POST', json: { save_id: id } });
+			server.activeSaveId = id;
 			await refreshAll();
 			return true;
 		} catch (e) {
-			return report(e);
+			return reportShown(e);
 		}
 	};
 	server.stop = async (options: StopOptions = {}) => {
@@ -564,7 +585,7 @@ function wire(): void {
 			await refreshStatus();
 			return true;
 		} catch (e) {
-			return report(e);
+			return reportShown(e);
 		}
 	};
 	server.restart = async (options: StopOptions = {}) => {
@@ -574,7 +595,7 @@ function wire(): void {
 			await refreshStatus();
 			return true;
 		} catch (e) {
-			return report(e);
+			return reportShown(e);
 		}
 	};
 	server.activate = async (saveId: string, options: StopOptions = {}) => {
@@ -589,7 +610,7 @@ function wire(): void {
 			await refreshAll();
 			return true;
 		} catch (e) {
-			return report(e);
+			return reportShown(e);
 		}
 	};
 	server.saveNow = async () => {

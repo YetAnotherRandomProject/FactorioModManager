@@ -85,7 +85,6 @@
 		const ok = await server.start();
 		starting = false;
 		if (ok) toast.success(tm('console.notRunning.started'));
-		else toast.error(t('common.errors.instance.busy'));
 	}
 </script>
 
