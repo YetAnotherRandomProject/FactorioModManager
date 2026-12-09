@@ -20,6 +20,7 @@
 		type ModSearchResult,
 		type VersionOption
 	} from '#lib/mock/modpacks-majs.ts';
+	import { mode } from '#lib/api/mode.ts';
 	import { latency } from '#lib/mock/util.ts';
 	import { Alert, Badge, Button, EmptyState, KeyValue, Modal, Select, Spinner, TextInput } from '#lib/ui/index.ts';
 	import type { KeyValueItem, SelectOption } from '#lib/ui/types.ts';
@@ -38,40 +39,42 @@
 
 	let query = $state('');
 	let searching = $state(false);
-	let results = $state<ModSearchResult[]>([]);
 	let portal = $state<{ configured: boolean; username: string | null } | null>(null);
 	let picked = $state<string | null>(null);
 	let versionKey = $state<string | undefined>(undefined);
-	let searchId = 0;
 
-	const portalOn = $derived(!!portal?.configured);
+	// En production, la recherche sur le portail est publique : les identifiants ne servent
+	// qu'au téléchargement. Dans la démo, elle suit les identifiants.
+	const portalOn = $derived(mode.live || !!portal?.configured);
 
-	async function run(value: string) {
-		const id = ++searchId;
-		searching = true;
-		if (!portal) portal = await packs.portalAccess();
-		await latency(150, 450);
-		if (id !== searchId) return;
+	// Recalculé quand les résultats du portail arrivent (searchMods suit leur arrivée).
+	const results = $derived.by((): ModSearchResult[] => {
+		if (!open || portal === null || searching) return [];
 		const exclude = new Set(packs.draftOf(packId).map((m) => m.name));
-		results = searchMods(value, { branch, portal: portalOn, exclude, extraFiles: packs.extraFiles });
-		searching = false;
-		if (picked && !results.some((r) => r.name === picked)) select(null);
-	}
+		return searchMods(query, { branch, portal: portalOn, exclude, extraFiles: packs.extraFiles });
+	});
+
+	$effect(() => {
+		if (picked && !results.some((r) => r.name === picked)) untrack(() => select(null));
+	});
 
 	$effect(() => {
 		if (!open) return;
 		untrack(() => {
 			query = '';
-			results = [];
 			portal = null;
 			select(null);
-			void run('');
+			searching = true;
+			void packs.portalAccess().then(async (p) => {
+				portal = p;
+				if (!mode.live) await latency(150, 450);
+				searching = false;
+			});
 		});
 	});
 
 	function search(value: string) {
 		query = value;
-		void run(value);
 	}
 
 	const versions = $derived(picked ? availableVersions(picked, branch, portalOn, packs.extraFiles) : []);
@@ -162,7 +165,7 @@
 
 		{#if portal && !portal.configured}
 			<Alert kind="warn" compact title={tm('add.noPortalTitle')}>
-				{tm('add.noPortalText')}
+				{mode.live ? tm('add.noPortalDownload') : tm('add.noPortalText')}
 				{#snippet actions()}
 					<Button size="sm" icon={Settings} href="/settings?tab=credentials">{tm('add.settingsLink')}</Button>
 				{/snippet}

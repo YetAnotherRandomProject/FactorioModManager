@@ -19,6 +19,8 @@ mod headless;
 #[cfg(unix)]
 mod jobs;
 #[cfg(unix)]
+mod metrics;
+#[cfg(unix)]
 mod notify;
 #[cfg(unix)]
 mod rcon;
@@ -38,6 +40,7 @@ async fn main() -> anyhow::Result<()> {
     fmm_core::set_logger(|m| tracing::info!("{m}"));
     let app = state::load(state::Config::from_env())?;
     backups::spawn_scheduler(app.clone());
+    metrics::spawn(app.clone());
     api::serve(app).await
 }
 

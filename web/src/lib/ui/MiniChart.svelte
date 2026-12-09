@@ -89,6 +89,10 @@
 		hover = Math.min(count - 1, Math.max(0, i));
 	}
 
+	// Au-delà d'une journée, l'heure seule est ambiguë : on ajoute la date (heure locale du navigateur).
+	const longSpan = $derived(!!times && times.length > 1 && times[times.length - 1] - times[0] > 20 * 3600_000);
+	const axisStyle = $derived(longSpan ? 'datetime' : 'time');
+
 	const tipLeft = $derived(hover === null ? 0 : x(hover) > width - 150 ? x(hover) - 146 : x(hover) + 8);
 </script>
 
@@ -104,13 +108,13 @@
 			onpointermove={onMove}
 			onpointerleave={() => (hover = null)}
 		>
-			{#each grid as g (g)}
+			{#each grid as g, gi (gi)}
 				<line x1={AXIS} x2={width} y1={y(g)} y2={y(g)} class="grid" />
 				<text x={AXIS - 6} y={y(g) + 3} class="axis" text-anchor="end">{format(g)}</text>
 			{/each}
 			{#if times && times.length > 1}
-				<text x={AXIS} y={height - 3} class="axis">{formatDate(times[0], 'time')}</text>
-				<text x={width} y={height - 3} class="axis" text-anchor="end">{formatDate(times[times.length - 1], 'time')}</text>
+				<text x={AXIS} y={height - 3} class="axis">{formatDate(times[0], axisStyle)}</text>
+				<text x={width} y={height - 3} class="axis" text-anchor="end">{formatDate(times[times.length - 1], axisStyle)}</text>
 			{/if}
 			{#if threshold}
 				<line x1={AXIS} x2={width} y1={y(threshold.value)} y2={y(threshold.value)} class="threshold" />
@@ -139,7 +143,7 @@
 		</svg>
 		{#if hover !== null}
 			<div class="tip" style:left="{tipLeft}px">
-				{#if times?.[hover] !== undefined}<span class="tip-time">{formatDate(times[hover], 'timeSeconds')}</span>{/if}
+				{#if times?.[hover] !== undefined}<span class="tip-time">{formatDate(times[hover], longSpan ? 'datetime' : 'timeSeconds')}</span>{/if}
 				{#each series as s, si (s.label)}
 					{#if s.values[hover] !== undefined}
 						<span class="tip-row">

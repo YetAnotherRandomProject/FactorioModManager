@@ -113,7 +113,7 @@ impl Game {
             *s += 1;
             *s
         };
-        let line = LogLine { seq, at: now(), kind, text: text.into() };
+        let line = LogLine { seq, at: now(), kind, text: mask_password(text.into()) };
         {
             let mut h = self.history.lock().unwrap();
             h.push_back(line.clone());
@@ -450,6 +450,11 @@ pub fn host_stats() -> (u64, usize) {
 }
 
 pub async fn rcon(app: &App, command: &str) -> Result<String> {
+    rcon_shown(app, command, command).await
+}
+
+/// Comme `rcon`, mais le journal montre `shown` (pour ne pas y écrire un secret).
+pub async fn rcon_shown(app: &App, command: &str, shown: &str) -> Result<String> {
     let (port, pw) = {
         let st = app.game.state.lock().unwrap();
         if st.status != Status::Running {
@@ -457,7 +462,7 @@ pub async fn rcon(app: &App, command: &str) -> Result<String> {
         }
         st.rcon.clone().context("RCON indisponible")?
     };
-    app.game.push("manager", format!("> {command}"));
+    app.game.push("manager", format!("> {shown}"));
     let out = crate::rcon::exec(port, &pw, command).await?;
     if !out.trim().is_empty() {
         app.game.push("log", out.trim_end().to_string());
@@ -465,9 +470,26 @@ pub async fn rcon(app: &App, command: &str) -> Result<String> {
     Ok(out)
 }
 
+/// Masque la valeur de `/config set password …` : Factorio recopie la commande dans son
+/// journal, et la console du manager l'affiche.
+fn mask_password(text: String) -> String {
+    const KEY: &str = "/config set password";
+    match text.to_ascii_lowercase().find(KEY) {
+        Some(i) if text.len() > i + KEY.len() => format!("{} ***", &text[..i + KEY.len()]),
+        _ => text,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn masks_password() {
+        assert_eq!(mask_password("2026 [CHAT] <server>: /config set password abc def".into()), "2026 [CHAT] <server>: /config set password ***");
+        assert_eq!(mask_password("> /config set password".into()), "> /config set password");
+        assert_eq!(mask_password("Server password changed.".into()), "Server password changed.");
+    }
 
     #[test]
     fn parses_players() {

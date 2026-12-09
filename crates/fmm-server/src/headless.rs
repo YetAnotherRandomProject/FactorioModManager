@@ -32,6 +32,9 @@ pub struct CatalogEntry {
     /// Dernière version expérimentale.
     pub latest_experimental: bool,
     pub installed: bool,
+    /// Date de publication (s depuis 1970), lue dans le changelog du headless installé le plus
+    /// récent ; absente pour les versions plus récentes que lui.
+    pub released_at: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -103,6 +106,11 @@ pub fn catalog(app: &App) -> Result<Catalog> {
     }
     versions.sort_by(|a, b| b.cmp(a));
     let installed = installed(app);
+    let dates = installed
+        .first()
+        .and_then(|i| std::fs::read_to_string(version_dir(app, &i.version).join("factorio").join("data").join("changelog.txt")).ok())
+        .map(|c| changelog_dates(&c))
+        .unwrap_or_default();
     Ok(Catalog {
         versions: versions
             .into_iter()
@@ -113,6 +121,7 @@ pub fn catalog(app: &App) -> Result<Catalog> {
                     latest_stable: stable.as_deref() == Some(&s),
                     latest_experimental: experimental.as_deref() == Some(&s),
                     installed: installed.iter().any(|i| i.version == s),
+                    released_at: dates.get(&s).copied(),
                     version: s,
                 }
             })
@@ -120,6 +129,33 @@ pub fn catalog(app: &App) -> Result<Catalog> {
         stable,
         experimental,
     })
+}
+
+/// Dates de publication du changelog.txt du jeu : `Version: 2.1.25` suivi de `Date: 16. 11. 2026`.
+fn changelog_dates(changelog: &str) -> std::collections::HashMap<String, u64> {
+    let mut out = std::collections::HashMap::new();
+    let mut current: Option<String> = None;
+    for line in changelog.lines() {
+        if let Some(v) = line.strip_prefix("Version:") {
+            current = Some(v.trim().to_string());
+        } else if let (Some(d), Some(v)) = (line.strip_prefix("Date:"), current.take()) {
+            let parts: Vec<i64> = d.split('.').filter_map(|p| p.trim().parse().ok()).collect();
+            if let [day, month, year] = parts[..] {
+                out.insert(v, (days_from_civil(year, month, day) * 86_400) as u64);
+            }
+        }
+    }
+    out
+}
+
+/// Jours depuis le 1970-01-01 (algorithme de H. Hinnant).
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -332,6 +368,22 @@ pub fn uninstall(app: &App, version: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_changelog_dates() {
+        let c = "---
+Version: 2.1.25
+Date: 16. 11. 2026
+  Bugfixes:
+---
+Version: 0.12.35
+Date: 01. 06. 2016
+";
+        let d = changelog_dates(c);
+        assert_eq!(d["2.1.25"], 1_794_787_200);
+        assert_eq!(d["0.12.35"], 1_464_739_200);
+        assert_eq!(days_from_civil(1970, 1, 1), 0);
+    }
 
     #[test]
     fn parses_archive_page() {

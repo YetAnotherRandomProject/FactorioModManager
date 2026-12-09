@@ -16,6 +16,7 @@
 		versionKey,
 		type ReleaseInfo
 	} from '#lib/mock/partie-headless-copies.ts';
+	import { liveData } from '#lib/api/live.svelte.ts';
 	import { session } from '#lib/mock/session.svelte.ts';
 	import { Alert, Badge, Button, EmptyState, IconButton, Pagination, Segmented, Table, TextInput } from '#lib/ui/index.ts';
 	import type { Column, Status } from '#lib/ui/types.ts';
@@ -49,8 +50,16 @@
 		return !q || r.version.startsWith(q) || r.version.includes(q);
 	}
 
-	const filtered = $derived(RELEASES.filter((r) => matches(r)));
-	const branches = $derived(knownBranches());
+	// Serveur réel : le catalogue de factorio.com remplace la liste fictive après le chargement.
+	const releases = $derived.by(() => {
+		void liveData.tick;
+		return [...RELEASES];
+	});
+	const filtered = $derived(releases.filter((r) => matches(r)));
+	const branches = $derived.by(() => {
+		void liveData.tick;
+		return knownBranches();
+	});
 	const majors = $derived([...new Set(branches.map(majorOf))]);
 	const counts = $derived(
 		filtered.reduce<Record<string, number>>((acc, r) => {
@@ -65,9 +74,9 @@
 	const pageRows = $derived(rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE));
 
 	const channelCounts = $derived({
-		all: RELEASES.filter((r) => matches(r, false) && (branch === 'all' || r.branch === branch)).length,
-		stable: RELEASES.filter((r) => matches(r, false) && r.channel === 'stable' && (branch === 'all' || r.branch === branch)).length,
-		experimental: RELEASES.filter((r) => matches(r, false) && r.channel === 'experimental' && (branch === 'all' || r.branch === branch)).length
+		all: releases.filter((r) => matches(r, false) && (branch === 'all' || r.branch === branch)).length,
+		stable: releases.filter((r) => matches(r, false) && r.channel === 'stable' && (branch === 'all' || r.branch === branch)).length,
+		experimental: releases.filter((r) => matches(r, false) && r.channel === 'experimental' && (branch === 'all' || r.branch === branch)).length
 	});
 
 	const unknownExact = $derived(isStrictVersion(q) && !releaseOf(q));
@@ -90,7 +99,7 @@
 	}
 
 	const selected = $derived(branch === 'all' ? null : branch);
-	const selectedReleases = $derived(selected ? RELEASES.filter((r) => r.branch === selected).sort((a, b) => versionKey(a.version) - versionKey(b.version)) : []);
+	const selectedReleases = $derived(selected ? releases.filter((r) => r.branch === selected).sort((a, b) => versionKey(a.version) - versionKey(b.version)) : []);
 	const selectedLatest = $derived(selected ? latestOf(selected) : undefined);
 	const selectedLatestInstalled = $derived(!!selectedLatest && headless.installs.some((i) => i.version === selectedLatest.version));
 
@@ -143,7 +152,7 @@
 {/snippet}
 
 {#snippet sizeCell(r: ReleaseInfo)}
-	<span class="nowrap num">{formatBytes(r.archiveSize)}</span>
+	<span class="nowrap num">{r.archiveSize ? formatBytes(r.archiveSize) : '—'}</span>
 {/snippet}
 
 {#snippet stateCell(r: ReleaseInfo)}

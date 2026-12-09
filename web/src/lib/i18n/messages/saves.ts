@@ -8,7 +8,16 @@ export default {
 	fr: {
 		title: 'Saves',
 		description: 'Parties du serveur : envoi, analyse des mods, lancement, sauvegardes. Le jeu transmet la carte aux joueurs à la connexion.',
+		rename: {
+			title: 'Renommer « {save} »',
+			name: 'Nouveau nom',
+			hint: 'Nom affiché dans le manager ; le fichier de la save ne change pas.',
+			tooLong: '80 caractères au plus',
+			confirm: 'Renommer',
+			done: 'Save renommée en « {save} »'
+		},
 		actions: {
+			rename: 'Renommer…',
 			open: 'Ouvrir',
 			openDetail: 'Ouvrir le détail',
 			activate: 'Activer…',
@@ -821,7 +830,16 @@ export default {
 	en: {
 		title: 'Saves',
 		description: 'Server games: upload, mod analysis, launch, saves. The game sends the map to players when they connect.',
+		rename: {
+			title: 'Rename “{save}”',
+			name: 'New name',
+			hint: 'Name shown in the manager; the save file does not change.',
+			tooLong: '80 characters at most',
+			confirm: 'Rename',
+			done: 'Save renamed to “{save}”'
+		},
 		actions: {
+			rename: 'Rename…',
 			open: 'Open',
 			openDetail: 'Open details',
 			activate: 'Activate…',

@@ -74,6 +74,7 @@ pub fn spawn_scheduler(app: App) {
                 crate::notify::send(&app, "backup_failed", &[("save", &crate::notify::save_name(&app, &id)), ("detail", &format!("{e:#}"))]);
             }
             switch_when_empty(&app);
+            restart_when_empty(&app);
         }
     });
 }
@@ -114,6 +115,27 @@ fn switch_when_empty(app: &App) {
     pending.retain(|b| *b != branch);
     drop(pending);
     app.game.push("manager", format!("Serveur vide : redémarrage sur la nouvelle version {branch}"));
+    if let Err(e) = crate::api::restart_game(app) {
+        app.game.push("error", format!("Redémarrage impossible : {}", e.1));
+    }
+}
+
+/// Réglages qui ne s'appliquent qu'au lancement : redémarre la partie dès qu'il n'y a plus de joueur.
+fn restart_when_empty(app: &App) {
+    use std::sync::atomic::Ordering;
+    let flag = &crate::api::RESTART_WHEN_EMPTY;
+    let st = app.game.state();
+    if st.status != Status::Running {
+        // Partie arrêtée : le prochain lancement écrit déjà les nouveaux réglages.
+        if st.status == Status::Stopped {
+            flag.store(false, Ordering::SeqCst);
+        }
+        return;
+    }
+    if !st.players.is_empty() || !flag.swap(false, Ordering::SeqCst) {
+        return;
+    }
+    app.game.push("manager", "Serveur vide : redémarrage pour appliquer les nouveaux réglages".to_string());
     if let Err(e) = crate::api::restart_game(app) {
         app.game.push("error", format!("Redémarrage impossible : {}", e.1));
     }

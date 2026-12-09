@@ -233,21 +233,30 @@ fn server_settings_json(settings: &Settings) -> serde_json::Value {
         "token": if public { settings.factorio_token.as_str() } else { "" },
         "game_password": g.game_password,
         "require_user_verification": g.require_user_verification,
-        "max_upload_in_kilobytes_per_second": 0,
+        "max_upload_in_kilobytes_per_second": g.max_upload_in_kilobytes_per_second,
         "max_upload_slots": 5,
         "minimum_latency_in_ticks": 0,
         "max_heartbeats_per_second": 60,
         "ignore_player_limit_for_returning_players": false,
-        "allow_commands": "admins-only",
+        "allow_commands": allow_commands(&g.allow_commands),
         "autosave_interval": g.autosave_interval.max(1),
         "autosave_slots": g.autosave_slots.max(1),
-        "afk_autokick_interval": 0,
+        "afk_autokick_interval": g.afk_autokick_interval,
         "auto_pause": g.auto_pause,
         "auto_pause_when_players_connect": false,
         "only_admins_can_pause_the_game": g.only_admins_can_pause_the_game,
         "autosave_only_on_server": g.autosave_only_on_server,
         "non_blocking_saving": g.non_blocking_saving,
     })
+}
+
+/// Valeur acceptée par Factorio pour `allow_commands` (admins-only par défaut).
+pub fn allow_commands(v: &str) -> &'static str {
+    match v {
+        "true" => "true",
+        "false" => "false",
+        _ => "admins-only",
+    }
 }
 
 fn link_or_copy(src: &Path, dst: &Path) -> Result<()> {

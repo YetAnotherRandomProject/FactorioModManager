@@ -63,7 +63,7 @@ pub struct Account {
 }
 
 /// Réglages du serveur de jeu, écrits dans `server-settings.json` à chaque lancement.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct GameSettings {
     pub name: String,
@@ -86,6 +86,12 @@ pub struct GameSettings {
     pub only_admins_can_pause_the_game: bool,
     /// Port UDP du jeu.
     pub port: u16,
+    /// Minutes d'inactivité avant expulsion (0 : jamais).
+    pub afk_autokick_interval: u32,
+    /// Débit d'envoi maximal, Kio/s (0 : illimité).
+    pub max_upload_in_kilobytes_per_second: u32,
+    /// `admins-only`, `true` ou `false`.
+    pub allow_commands: String,
 }
 
 impl Default for GameSettings {
@@ -106,6 +112,9 @@ impl Default for GameSettings {
             auto_pause: true,
             only_admins_can_pause_the_game: true,
             port: 34197,
+            afk_autokick_interval: 0,
+            max_upload_in_kilobytes_per_second: 0,
+            allow_commands: "admins-only".into(),
         }
     }
 }

@@ -81,7 +81,7 @@
 				<Badge status="ok">{t('partie-headless-copies.headless.pinDialog.installed')}</Badge>
 			{:else if release}
 				<Badge status="info">
-					{t('partie-headless-copies.headless.pinDialog.willDownload', { size: formatBytes(release.archiveSize) })}
+					{t('partie-headless-copies.headless.pinDialog.willDownload', { size: release.archiveSize ? formatBytes(release.archiveSize) : '—' })}
 				</Badge>
 			{/if}
 			{#if current && version !== current.version}

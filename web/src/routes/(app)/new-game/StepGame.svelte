@@ -83,7 +83,7 @@
 					{ label: t('new-game.version.info.status'), snippet: statusSnippet },
 					{
 						label: t('new-game.version.info.archive'),
-						value: draft.install ? t('new-game.version.info.installedAt', { date: formatDate(draft.install.installedAt, 'date') }) : formatBytes(rel.archiveSize)
+						value: draft.install ? t('new-game.version.info.installedAt', { date: formatDate(draft.install.installedAt, 'date') }) : rel.archiveSize ? formatBytes(rel.archiveSize) : '—'
 					},
 					{
 						label: t('new-game.version.info.dlc'),
@@ -173,7 +173,7 @@
 			{/if}
 
 			{#if status === 'download' && rel}
-				<Alert kind="info" compact icon={Download}>{t('new-game.version.downloadHint', { version: draft.version, size: formatBytes(rel.archiveSize) })}</Alert>
+				<Alert kind="info" compact icon={Download}>{t('new-game.version.downloadHint', { version: draft.version, size: rel.archiveSize ? formatBytes(rel.archiveSize) : '—' })}</Alert>
 			{:else if status === 'no_hash'}
 				<Alert kind="error" compact>{t('new-game.version.noHash', { version: draft.version })}</Alert>
 			{:else if status === 'pending'}

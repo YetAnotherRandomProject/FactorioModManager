@@ -2,16 +2,39 @@
 <script lang="ts">
 	import { Activity } from '@lucide/svelte';
 	import { formatBytes, formatNumber, formatPercent, t } from '#lib/i18n/index.ts';
+	import { fetchMetrics } from '#lib/api/live.svelte.ts';
+	import { mode } from '#lib/api/mode.ts';
 	import { metricsHistory, type MetricsRange } from '#lib/mock/dashboard.ts';
 	import { server } from '#lib/mock/instance.svelte.ts';
+	import type { MetricsPoint } from '#lib/mock/types.ts';
 	import { InsetBox, MiniChart, Panel, Segmented } from '#lib/ui/index.ts';
 
 	let range = $state<MetricsRange>('live');
 
-	const history = $derived(range === 'live' ? null : metricsHistory(range));
+	// En production, 24 h / 7 jours viennent du manager (relu chaque minute) ; sinon, données fictives.
+	let fetched = $state<MetricsPoint[] | null>(null);
+	$effect(() => {
+		const r = range;
+		fetched = null;
+		if (!mode.live || r === 'live') return;
+		let alive = true;
+		const load = () =>
+			fetchMetrics(r)
+				.then((p) => alive && (fetched = p))
+				.catch(() => alive && (fetched = []));
+		void load();
+		const timer = setInterval(load, 60_000);
+		return () => {
+			alive = false;
+			clearInterval(timer);
+		};
+	});
+
+	const history = $derived(range === 'live' ? null : mode.live ? (fetched ?? []) : metricsHistory(range));
 	const points = $derived(history ?? server.metrics);
 	const times = $derived(points.map((p) => p.at));
-	const gameRunning = $derived(range !== 'live' || points.some((p) => p.ram > 0));
+	const gameRunning = $derived(points.some((p) => p.ram > 0));
+	const hasUps = $derived(points.some((p) => p.ups !== null));
 
 	const GiB = 1024 ** 3;
 	const pct = (v: number) => formatPercent(v / 100);
@@ -59,7 +82,9 @@
 		</InsetBox>
 		<InsetBox>
 			<h4>{t('dashboard.charts.ups')}</h4>
-			{#if gameRunning}
+			{#if !hasUps}
+				<p class="stopped">{t('dashboard.charts.upsUnavailable')}</p>
+			{:else if gameRunning}
 				<MiniChart
 					label={t('dashboard.charts.ups')}
 					{times}
@@ -81,10 +106,12 @@
 				min={0}
 				format={gib}
 				area={false}
-				series={[
-					{ label: t('dashboard.charts.data'), values: points.map((p) => p.diskFreeData / GiB) },
-					{ label: t('dashboard.charts.backups'), values: points.map((p) => p.diskFreeBackups / GiB), color: 'var(--c-chart-4)' }
-				]}
+				series={mode.live
+					? [{ label: t('dashboard.charts.data'), values: points.map((p) => p.diskFreeData / GiB) }]
+					: [
+							{ label: t('dashboard.charts.data'), values: points.map((p) => p.diskFreeData / GiB) },
+							{ label: t('dashboard.charts.backups'), values: points.map((p) => p.diskFreeBackups / GiB), color: 'var(--c-chart-4)' }
+						]}
 			/>
 		</InsetBox>
 	</div>
