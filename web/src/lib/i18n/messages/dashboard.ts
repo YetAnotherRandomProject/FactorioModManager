@@ -91,7 +91,8 @@ export default {
 			data: 'Données',
 			backups: 'Sauvegardes',
 			target: '60 UPS',
-			stopped: 'Serveur arrêté : pas de mesures du jeu'
+			stopped: 'Serveur arrêté : pas de mesures du jeu',
+			upsUnavailable: 'UPS non mesurés par le serveur'
 		},
 		players: {
 			title: 'Joueurs connectés',
@@ -251,7 +252,8 @@ export default {
 			data: 'Data',
 			backups: 'Saves',
 			target: '60 UPS',
-			stopped: 'Server stopped: no game measurements'
+			stopped: 'Server stopped: no game measurements',
+			upsUnavailable: 'UPS are not measured by the server'
 		},
 		players: {
 			title: 'Connected players',

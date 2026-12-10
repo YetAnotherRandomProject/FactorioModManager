@@ -74,6 +74,8 @@ export function formatClock(totalSeconds: number): string {
 export type DateStyle = 'datetime' | 'date' | 'time' | 'long' | 'timeSeconds';
 
 export function formatDate(value: DateInput, style: DateStyle = 'datetime'): string {
+	// 0 : date inconnue (pas le 1er janvier 1970).
+	if (value === 0) return '—';
 	const options: Record<DateStyle, Intl.DateTimeFormatOptions> = {
 		datetime: { dateStyle: 'short', timeStyle: 'short' },
 		date: { dateStyle: 'medium' },
@@ -89,6 +91,7 @@ export function formatDate(value: DateInput, style: DateStyle = 'datetime'): str
  * `now` est paramétrable pour les rendus réactifs (passer `clock.now`).
  */
 export function formatRelative(value: DateInput, now: number = Date.now()): string {
+	if (value === 0) return '—';
 	const diff = toDate(value).getTime() - now;
 	const abs = Math.abs(diff);
 	const future = diff > 0;

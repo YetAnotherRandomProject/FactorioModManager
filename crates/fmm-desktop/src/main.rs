@@ -18,5 +18,5 @@ use fmm_core::{changelog, portal, savefile, store, version};
 slint::include_modules!();
 
 fn main() -> anyhow::Result<()> {
-    app::run()
+    app::run(instance::link_arg())
 }

@@ -9,6 +9,7 @@ use std::net::{SocketAddr, ToSocketAddrs};
 use std::time::Duration;
 
 use crate::version::Version;
+use fmm_core::manager;
 
 const MATCHMAKING: &str = "https://multiplayer.factorio.com";
 pub const DEFAULT_PORT: u16 = 34197;
@@ -21,6 +22,42 @@ pub struct ServerInfo {
     /// Version du jeu du serveur (ex. "2.0.72"), si connue.
     pub game_version: Option<String>,
     pub mods: Vec<(String, Version)>,
+    /// Serveur manager (fmm-server) : SHA-1 attendus et zips qu'il sert.
+    pub manager: Option<ManagerSource>,
+}
+
+/// Mods publiés par un serveur manager pour la partie en cours.
+#[derive(Debug, Clone, Default)]
+pub struct ManagerSource {
+    /// Adresse de base normalisée (`http(s)://hôte[:port][/préfixe]`).
+    pub base: String,
+    pub mods: Vec<manager::ManifestMod>,
+}
+
+impl ManagerSource {
+    pub fn get(&self, name: &str) -> Option<&manager::ManifestMod> {
+        self.mods.iter().find(|m| m.name == name)
+    }
+}
+
+/// Mods de la partie en cours d'un serveur manager (`base` normalisée).
+pub fn query_manager(base: &str) -> Result<ServerInfo> {
+    let m = manager::fetch_manifest(base)?;
+    if !m.running {
+        bail!("aucune partie en cours sur le serveur manager {}", manager::host_of(base));
+    }
+    let game = m.game_version.as_deref().and_then(|v| v.parse::<Version>().ok()).unwrap_or_default();
+    let mut mods: Vec<(String, Version)> =
+        m.builtins.iter().filter(|(_, on)| *on).map(|(n, _)| (n.clone(), game)).collect();
+    mods.extend(m.mods.iter().map(|x| (x.name.clone(), x.version)));
+    let host = manager::host_of(base).to_string();
+    Ok(ServerInfo {
+        name: if m.server.trim().is_empty() { host } else { m.server },
+        address: base.to_string(),
+        game_version: m.game_version,
+        mods,
+        manager: Some(ManagerSource { base: base.to_string(), mods: m.mods }),
+    })
 }
 
 /// Ce que l'utilisateur a saisi : un ID de partie du matchmaking ou une adresse.
@@ -147,6 +184,7 @@ fn details(client: &reqwest::blocking::Client, id: u64) -> Result<ServerInfo> {
         address: d.host_address,
         game_version: d.application_version.map(|a| a.game_version).filter(|v| !v.is_empty()),
         mods,
+        manager: None,
     })
 }
 
@@ -158,6 +196,14 @@ fn details(client: &reqwest::blocking::Client, id: u64) -> Result<ServerInfo> {
 /// `game` : version et build du jeu installé, annoncés au serveur (une version récente du protocole
 /// reste probablement compatible avec les clients de la même version).
 pub fn query(input: &str, creds: Option<&(String, String)>, game: Option<(Version, u32)>) -> Result<ServerInfo> {
+    if manager::is_manager_input(input) {
+        let base = if input.trim().to_ascii_lowercase().starts_with("fmm://") {
+            manager::parse_join_url(input)?
+        } else {
+            manager::normalize_base(input)?
+        };
+        return query_manager(&base);
+    }
     match parse_target(input)? {
         Target::GameId(id) => details(&client()?, id),
         Target::Address(host, port) => {
@@ -395,7 +441,7 @@ mod direct {
         r.u8()?;
         let name = r.string().ok().filter(|n| !n.chars().any(char::is_control)).unwrap_or_default();
         let mods = find_mods(&data)?;
-        Ok(ServerInfo { name, address: sock.peer_addr()?.to_string(), game_version: Some(game_version), mods })
+        Ok(ServerInfo { name, address: sock.peer_addr()?.to_string(), game_version: Some(game_version), mods, manager: None })
     }
 
     fn rand_u32() -> u32 {
@@ -452,6 +498,30 @@ mod tests {
         let mods = direct::find_mods(&msg).unwrap();
         assert_eq!(mods, vec![("base".into(), Version(2, 1, 25)), ("My_mod-name".into(), Version(2026, 11, 1))]);
         assert!(direct::find_mods(b"base").is_err());
+    }
+}
+
+#[cfg(test)]
+mod live_manager {
+    /// `FMM_MANAGER=http://localhost:18080 cargo test -p factorio-mod-manager -- --ignored live_manager`
+    /// (fmm-server local avec une partie lancée) : lit le modpack public et télécharge les zips servis.
+    #[test]
+    #[ignore]
+    fn live_manager() {
+        let base = std::env::var("FMM_MANAGER").unwrap_or_else(|_| "http://localhost:18080".into());
+        let link = format!("fmm://join?v=1&url={}", crate::portal::urlencode(&base));
+        let info = super::query(&link, None, None).unwrap();
+        let src = info.manager.clone().unwrap();
+        println!("{} @ {} ({:?}) : {} mods", info.name, info.address, info.game_version, info.mods.len());
+        let dir = std::env::temp_dir().join(format!("fmm-live-manager-{}", std::process::id()));
+        let store = fmm_core::store::Store::new(dir.join("store"), dir.join("icons")).unwrap();
+        for m in src.mods.iter().filter(|m| m.url.is_some()) {
+            let zip = fmm_core::manager::download(&src.base, m, &dir.join("dl"), |_, _| {}).unwrap();
+            let added = store.add_file(&zip, fmm_core::store::AddMode::Move).unwrap();
+            assert_eq!(fmm_core::manager::sha1_file(&added.path).unwrap(), m.sha1);
+            println!("  {} {} : téléchargé, SHA-1 vérifié", m.name, m.version);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

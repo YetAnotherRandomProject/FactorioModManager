@@ -13,7 +13,7 @@ import { session } from '#lib/mock/session.svelte.ts';
 import { server, type CommandResult, type StopOptions } from '#lib/mock/instance.svelte.ts';
 import { jobs } from '#lib/mock/jobs.svelte.ts';
 import { saves } from '#lib/mock/saves.svelte.ts';
-import type { Account, BuiltinMod, InstanceState, Job, JobKind, Pack, Role, Save, SaveResolution } from '#lib/mock/types.ts';
+import type { Account, BuiltinMod, InstanceState, Job, JobKind, MetricsPoint, Pack, Role, Save, SaveResolution } from '#lib/mock/types.ts';
 import type { LogLevel } from '#lib/ui/types.ts';
 import type { MigrationLine, SafetyReason, SaveFile, SaveSchedule } from '#lib/mock/saves.ts';
 import * as core from '#lib/mock/core.ts';
@@ -28,10 +28,12 @@ import { RELEASES, builtinsOf, compareVersions, type ReleaseInfo } from '#lib/mo
 import { headless } from '../../routes/(app)/headless/headless.svelte.ts';
 import type { AuditAction, AuditEntry, BranchState, HeadlessInstall } from '#lib/mock/types.ts';
 import { audit } from '#lib/mock/audit.svelte.ts';
+import { toast } from '#lib/ui/toasts.svelte.ts';
+import { t } from '#lib/i18n/index.ts';
 import { repository, type RepoFile } from '../../routes/(app)/mods/repository.svelte.ts';
 import { players, sanitizeName, sanitizeReason } from '../../routes/(app)/players/players.svelte.ts';
 import type { PlayerListEntry, PlayerListKind } from '#lib/mock/types.ts';
-import { accountsApi, settingsApi, type AccountRow, type CredentialStatus, type GameSettings as UiGame, type NetworkSettings, type SettingsBundle, type DiscordSettings, type ShutdownSettings } from '#lib/mock/parametres-comptes.ts';
+import { accountsApi, settingsApi, type AccountRow, type CredentialStatus, type AllowCommands, type GameSettings as UiGame, type NetworkSettings, type SettingsBundle, type DiscordSettings, type ShutdownSettings } from '#lib/mock/parametres-comptes.ts';
 
 /* ------------------------------------------------------------------ client */
 
@@ -512,6 +514,26 @@ function report(e: unknown): false {
 	return false;
 }
 
+/** Comme report, mais affiche aussi l'erreur : pour les commandes du serveur (démarrer, arrêter…). */
+function reportShown(e: unknown): false {
+	report(e);
+	toast.error(e instanceof Error ? e.message : String(e));
+	return false;
+}
+
+/**
+ * Save à démarrer : l'active, sinon (manager qui vient de démarrer) la dernière jouée
+ * parmi celles qui sont prêtes, sinon la dernière importée.
+ */
+function startTarget(): string {
+	if (server.activeSaveId) return server.activeSaveId;
+	if (apiSaves.length === 0) throw new Error('Aucune save : importez ou créez une partie dans « Saves ».');
+	const ready = apiSaves.filter((s) => s.ready);
+	if (ready.length === 0) throw new Error('Aucune save prête : des mods manquent encore (voir « Saves »).');
+	ready.sort((a, b) => (b.last_played ?? 0) - (a.last_played ?? 0) || b.uploaded_at - a.uploaded_at);
+	return ready[0].id;
+}
+
 async function countdown(options: StopOptions): Promise<void> {
 	if (options.message && server.isRunning) {
 		await api('/console', { method: 'POST', json: { command: options.message } }).catch(() => undefined);
@@ -556,14 +578,14 @@ function wire(): void {
 	};
 
 	server.start = async () => {
-		const id = server.activeSaveId;
-		if (!id) return false;
 		try {
+			const id = startTarget();
 			await api('/game/start', { method: 'POST', json: { save_id: id } });
+			server.activeSaveId = id;
 			await refreshAll();
 			return true;
 		} catch (e) {
-			return report(e);
+			return reportShown(e);
 		}
 	};
 	server.stop = async (options: StopOptions = {}) => {
@@ -573,7 +595,7 @@ function wire(): void {
 			await refreshStatus();
 			return true;
 		} catch (e) {
-			return report(e);
+			return reportShown(e);
 		}
 	};
 	server.restart = async (options: StopOptions = {}) => {
@@ -583,7 +605,7 @@ function wire(): void {
 			await refreshStatus();
 			return true;
 		} catch (e) {
-			return report(e);
+			return reportShown(e);
 		}
 	};
 	server.activate = async (saveId: string, options: StopOptions = {}) => {
@@ -598,7 +620,7 @@ function wire(): void {
 			await refreshAll();
 			return true;
 		} catch (e) {
-			return report(e);
+			return reportShown(e);
 		}
 	};
 	server.saveNow = async () => {
@@ -708,7 +730,7 @@ function wire(): void {
 		return apiSaves.find((s) => s.id === saveId)?.ready ? 'ready' : 'blocked';
 	};
 	saves.rename = (saveId: string, name: string) => {
-		api(`/saves/${saveId}`, { method: 'PATCH', json: { name } }).then(refreshSaves).catch(report);
+		api(`/saves/${saveId}`, { method: 'PATCH', json: { name } }).then(refreshSaves).catch(reportShown);
 	};
 	saves.delete = (saveId: string) => {
 		api(`/saves/${saveId}`, { method: 'DELETE' }).then(refreshSaves).catch(report);
@@ -831,7 +853,7 @@ function wire(): void {
 interface ApiCatalog {
 	stable: string | null;
 	experimental: string | null;
-	versions: { version: string; branch: string; installed: boolean }[];
+	versions: { version: string; branch: string; installed: boolean; released_at?: number | null }[];
 }
 interface ApiInstalled {
 	version: string;
@@ -853,7 +875,7 @@ async function loadCatalog(): Promise<void> {
 		sha256Known: true,
 		archiveSize: 0,
 		installedSize: 0,
-		releasedAt: 0
+		releasedAt: v.released_at ? v.released_at * 1000 : 0
 	}));
 	const target = RELEASES as ReleaseInfo[];
 	target.splice(0, target.length, ...list);
@@ -1025,6 +1047,9 @@ interface ApiGame {
 	auto_pause: boolean;
 	only_admins_can_pause_the_game: boolean;
 	port: number;
+	afk_autokick_interval: number;
+	max_upload_in_kilobytes_per_second: number;
+	allow_commands: string;
 }
 interface ApiSettings {
 	factorio_username: string;
@@ -1174,7 +1199,10 @@ function applySettings(st: ApiSettings, bundle: SettingsBundle): SettingsBundle 
 		maxPlayers: g.max_players,
 		requireUserVerification: g.require_user_verification,
 		autoPause: g.auto_pause,
-		onlyAdminsCanPause: g.only_admins_can_pause_the_game
+		onlyAdminsCanPause: g.only_admins_can_pause_the_game,
+		afkAutokickMin: g.afk_autokick_interval ?? 0,
+		maxUploadKbps: g.max_upload_in_kilobytes_per_second ?? 0,
+		allowCommands: (['admins-only', 'true', 'false'].includes(g.allow_commands) ? g.allow_commands : 'admins-only') as AllowCommands
 	};
 	bundle.gamePassword = { set: g.game_password.length > 0, updatedAt: null, updatedBy: null };
 	bundle.saving = {
@@ -1199,8 +1227,14 @@ function applySettings(st: ApiSettings, bundle: SettingsBundle): SettingsBundle 
 
 async function putGameFields(patch: Partial<ApiGame>): Promise<ApiSettings> {
 	if (!apiGame) apiGame = (await api<ApiSettings>('/settings')).game;
-	return api<ApiSettings>('/settings', { method: 'PUT', json: { game: { ...apiGame, ...patch } } }).then((st) => {
+	return api<ApiSettings & { applied?: { live: number; restart_when_empty: boolean } }>('/settings', {
+		method: 'PUT',
+		json: { game: { ...apiGame, ...patch } }
+	}).then((st) => {
 		apiGame = st.game;
+		// Partie lancée : réglages appliqués par RCON, ou au prochain redémarrage sans joueur.
+		if (st.applied?.live) toast.info(t('live.appliedLive'));
+		if (st.applied?.restart_when_empty) toast.info(t('live.restartWhenEmpty'));
 		return st;
 	});
 }
@@ -1218,7 +1252,10 @@ function wireSettings(): void {
 			max_players: game.maxPlayers,
 			require_user_verification: game.requireUserVerification,
 			auto_pause: game.autoPause,
-			only_admins_can_pause_the_game: game.onlyAdminsCanPause
+			only_admins_can_pause_the_game: game.onlyAdminsCanPause,
+			afk_autokick_interval: game.afkAutokickMin,
+			max_upload_in_kilobytes_per_second: game.maxUploadKbps,
+			allow_commands: game.allowCommands
 		});
 		return game;
 	};
@@ -1578,6 +1615,23 @@ export async function putSaveMods(saveId: string, mods: { name: string; version:
 }
 
 /** Active ou désactive les DLC d'une save (entrées intégrées de sa liste de mods). */
+/** Historique des ressources échantillonné par le manager (une mesure par minute, 7 jours). */
+export async function fetchMetrics(range: 'day' | 'week'): Promise<MetricsPoint[]> {
+	const r = await api<{ samples: { at: number; cpu: number; cpu_game: number; ram: number; players: number; disk_free: number }[] }>(
+		`/metrics?range=${range}`
+	);
+	return r.samples.map((s) => ({
+		at: s.at * 1000,
+		cpu: s.cpu,
+		cpuGame: s.cpu_game,
+		ram: s.ram,
+		ups: null,
+		players: s.players,
+		diskFreeData: s.disk_free,
+		diskFreeBackups: s.disk_free
+	}));
+}
+
 export async function setSaveDlc(saveId: string, dlc: Record<BuiltinMod, boolean>): Promise<boolean> {
 	const s = apiSaves.find((x) => x.id === saveId);
 	if (!s) return false;

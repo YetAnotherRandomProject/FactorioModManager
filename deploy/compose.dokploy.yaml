@@ -1,0 +1,36 @@
+# Serveur manager Factorio pour Dokploy (service « Docker Compose »).
+#
+# Dans Dokploy :
+#  1. Create Service > Compose, type « Docker Compose », coller ce fichier (Provider : Raw).
+#  2. Domains : ajouter le domaine de l'interface web -> service fmm-server, port 8080,
+#     HTTPS activé (Let's Encrypt). Dokploy ajoute lui-même les labels Traefik et le
+#     réseau dokploy-network : ne pas les écrire ici.
+#  3. Deploy, puis ouvrir les logs du service : le jeton de premier démarrage y est
+#     affiché ; il est demandé par l'interface web pour créer le compte administrateur.
+#
+# Le port de jeu (UDP) ne passe pas par Traefik : il est publié directement sur l'hôte.
+# Ouvrir 34197/udp dans le pare-feu du serveur. Si le port du jeu est changé dans
+# l'interface, changer aussi la ligne « ports » ci-dessous.
+services:
+  fmm-server:
+    image: ocelus/fmm-server:latest
+    restart: unless-stopped
+    # Interface web : joignable par Traefik (dokploy-network), pas publiée sur l'hôte.
+    expose:
+      - "8080"
+    ports:
+      - "34197:34197/udp"
+    volumes:
+      # Tout l'état : comptes, parties, sauvegardes, mods, versions du headless.
+      - fmm-data:/data
+    # Laisse le temps à la partie de sauvegarder à l'arrêt (redéploiement compris).
+    stop_grace_period: 3m
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  fmm-data:

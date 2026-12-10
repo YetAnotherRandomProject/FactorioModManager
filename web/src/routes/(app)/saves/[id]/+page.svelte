@@ -17,6 +17,7 @@
 		Info,
 		LayoutGrid,
 		ListChecks,
+		Pencil,
 		Play,
 		RefreshCw,
 		Save as SaveIcon,
@@ -60,6 +61,7 @@
 	import OverridePanel from './OverridePanel.svelte';
 	import PackPanel from './PackPanel.svelte';
 	import PlayersPanel from './PlayersPanel.svelte';
+	import RenameDialog from './RenameDialog.svelte';
 	import ReplaceFileDialog from './ReplaceFileDialog.svelte';
 	import SaveFilesTab from './SaveFilesTab.svelte';
 
@@ -67,6 +69,7 @@
 	let activateOpen = $state(false);
 	let migrateOpen = $state(false);
 	let replaceOpen = $state(false);
+	let renameOpen = $state(false);
 	let deleteOpen = $state(false);
 	let detachOpen = $state(false);
 	let restoreId = $state<string | null>(null);
@@ -125,6 +128,7 @@
 		if (!save) return [];
 		const items: MenuItem[] = [];
 		if (canManage) {
+			items.push({ label: t('saves.actions.rename'), icon: Pencil, onclick: () => (renameOpen = true) });
 			items.push({
 				label: t('saves.files.saveNow'),
 				icon: SaveIcon,
@@ -297,6 +301,7 @@
 	<ActivateDialog bind:open={activateOpen} saveId={save.id} />
 	<MigrateDialog bind:open={migrateOpen} saveId={save.id} />
 	<ReplaceFileDialog bind:open={replaceOpen} saveId={save.id} />
+		<RenameDialog bind:open={renameOpen} saveId={save.id} />
 	<DeleteSaveDialog bind:open={deleteOpen} saveId={save.id} redirect="/saves" />
 {/if}
 

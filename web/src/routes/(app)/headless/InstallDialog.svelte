@@ -58,7 +58,7 @@
 						value: builtinsOf(rel.version).join(', ') || t('partie-headless-copies.headless.install.builtinsNone'),
 						mono: builtinsOf(rel.version).length > 0
 					},
-					{ label: t('partie-headless-copies.headless.install.archive'), value: `factorio-headless_linux64_${rel.version}.tar.xz · ${formatBytes(rel.archiveSize)}`, mono: true },
+					{ label: t('partie-headless-copies.headless.install.archive'), value: rel.archiveSize ? `factorio-headless_linux64_${rel.version}.tar.xz · ${formatBytes(rel.archiveSize)}` : `factorio-headless_linux64_${rel.version}.tar.xz`, mono: true },
 					{ label: t('partie-headless-copies.headless.install.space'), value: t('partie-headless-copies.headless.install.spaceValue', { needed: formatBytes(rel.archiveSize + rel.installedSize), free: formatBytes(SERVER.disks.data.total - SERVER.disks.data.used) }) },
 					{ label: t('partie-headless-copies.headless.install.verification'), value: t('partie-headless-copies.headless.install.verificationValue') },
 					{ label: t('partie-headless-copies.headless.install.target'), value: `/data/headless/${rel.version}-${SERVER.arch}/`, mono: true }

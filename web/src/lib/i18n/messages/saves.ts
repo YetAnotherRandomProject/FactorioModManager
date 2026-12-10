@@ -8,7 +8,16 @@ export default {
 	fr: {
 		title: 'Saves',
 		description: 'Parties du serveur : envoi, analyse des mods, lancement, sauvegardes. Le jeu transmet la carte aux joueurs à la connexion.',
+		rename: {
+			title: 'Renommer « {save} »',
+			name: 'Nouveau nom',
+			hint: 'Nom affiché dans le manager ; le fichier de la save ne change pas.',
+			tooLong: '80 caractères au plus',
+			confirm: 'Renommer',
+			done: 'Save renommée en « {save} »'
+		},
 		actions: {
+			rename: 'Renommer…',
 			open: 'Ouvrir',
 			openDetail: 'Ouvrir le détail',
 			activate: 'Activer…',
@@ -468,7 +477,7 @@ export default {
 			intro: 'Les DLC sont propres à chaque save, même si le pack est partagé.',
 			none: 'Aucun DLC',
 			hint: {
-				'space-age': 'Planètes, voyage spatial ; inclut Quality et Elevated Rails',
+				'space-age': 'Planètes, voyage spatial ; inclut Quality et Elevated Rails (et Recycler en 2.1)',
 				quality: 'Paliers de qualité des objets et machines',
 				'elevated-rails': 'Rails surélevés',
 				recycler: 'Recycleur (intégré au jeu depuis la 2.1)'
@@ -834,7 +843,16 @@ export default {
 	en: {
 		title: 'Saves',
 		description: 'Server games: upload, mod analysis, launch, saves. The game sends the map to players when they connect.',
+		rename: {
+			title: 'Rename “{save}”',
+			name: 'New name',
+			hint: 'Name shown in the manager; the save file does not change.',
+			tooLong: '80 characters at most',
+			confirm: 'Rename',
+			done: 'Save renamed to “{save}”'
+		},
 		actions: {
+			rename: 'Rename…',
 			open: 'Open',
 			openDetail: 'Open details',
 			activate: 'Activate…',
@@ -1294,7 +1312,7 @@ export default {
 			intro: 'DLCs belong to each save, even when the pack is shared.',
 			none: 'No DLC',
 			hint: {
-				'space-age': 'Planets and space travel; includes Quality and Elevated Rails',
+				'space-age': 'Planets and space travel; includes Quality and Elevated Rails (and Recycler in 2.1)',
 				quality: 'Quality tiers for items and machines',
 				'elevated-rails': 'Elevated rails',
 				recycler: 'Recycler (built into the game since 2.1)'

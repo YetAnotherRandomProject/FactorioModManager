@@ -15,6 +15,7 @@
 		type AllowCommands,
 		type GameSettings
 	} from '#lib/mock/parametres-comptes.ts';
+	import { mode } from '#lib/api/mode.ts';
 	import { session } from '#lib/mock/session.svelte.ts';
 	import {
 		Alert,
@@ -95,7 +96,7 @@
 			if (!saved.visibilityPublic) settings.data.network.publishInMatchmaking = false;
 			draft = draftOf(saved);
 			audit.record('settings.update', { kind: 'settings', id: 'server-settings' }, { keys: changed.join(', ') });
-			notifySaved(t('parametres-comptes.settings.game.saved'));
+			notifySaved(t('parametres-comptes.settings.game.saved'), !mode.live);
 		} catch (e) {
 			serverError = apiErrorText(e);
 		} finally {
@@ -122,7 +123,7 @@
 			settings.data.gamePassword = await settingsApi.putGamePassword(pwValue);
 			audit.record('settings.credentials', { kind: 'settings', id: 'game-password' }, { operation: 'set' });
 			pwOpen = false;
-			notifySaved(t('parametres-comptes.settings.game.password.saved'));
+			notifySaved(t('parametres-comptes.settings.game.password.saved'), !mode.live);
 		} catch (e) {
 			toast.error(apiErrorText(e));
 		} finally {
@@ -134,7 +135,7 @@
 		try {
 			settings.data.gamePassword = await settingsApi.putGamePassword('');
 			audit.record('settings.credentials', { kind: 'settings', id: 'game-password' }, { operation: 'remove' });
-			notifySaved(t('parametres-comptes.settings.game.password.removed'));
+			notifySaved(t('parametres-comptes.settings.game.password.removed'), !mode.live);
 		} catch (e) {
 			toast.error(apiErrorText(e));
 			throw e;

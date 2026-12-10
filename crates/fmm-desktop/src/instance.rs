@@ -16,6 +16,46 @@ pub enum Instance {
     Running,
 }
 
+/// Fichier par lequel une seconde instance transmet un lien `fmm://` à l'instance ouverte.
+const PENDING_LINK: &str = "pending-url";
+/// Un lien plus ancien est ignoré (instance principale fermée entre-temps).
+const LINK_TTL: Duration = Duration::from_secs(120);
+const MAX_LINK: usize = 4096;
+
+/// Lien `fmm://` passé en argument : accepté seulement s'il est l'unique argument.
+pub fn link_arg() -> Option<String> {
+    link_from(std::env::args().skip(1))
+}
+
+fn link_from(mut args: impl Iterator<Item = String>) -> Option<String> {
+    let first = args.next()?;
+    if args.next().is_some() || !is_link(&first) {
+        return None;
+    }
+    Some(first)
+}
+
+fn is_link(s: &str) -> bool {
+    s.len() <= MAX_LINK && s.get(..6).is_some_and(|p| p.eq_ignore_ascii_case("fmm://")) && !s.chars().any(char::is_control)
+}
+
+/// Dépose un lien pour l'instance principale (lu par son minuteur de 2 s).
+pub fn post_link(data: &Path, link: &str) -> Result<()> {
+    let tmp = data.join(format!("{PENDING_LINK}.{}", std::process::id()));
+    fs::write(&tmp, link).context("transmission du lien fmm://")?;
+    fs::rename(&tmp, data.join(PENDING_LINK)).context("transmission du lien fmm://")
+}
+
+/// Lien déposé par une autre instance, s'il y en a un récent ; le fichier est consommé.
+pub fn take_link(data: &Path) -> Option<String> {
+    let path = data.join(PENDING_LINK);
+    let fresh = fs::metadata(&path).ok()?.modified().ok()?.elapsed().map(|age| age < LINK_TTL).unwrap_or(true);
+    let text = fs::read_to_string(&path).ok();
+    let _ = fs::remove_file(&path);
+    let link = text?.trim().to_string();
+    (fresh && is_link(&link)).then_some(link)
+}
+
 pub fn acquire(data: &Path) -> Result<Instance> {
     let lock = data.join("instance.lock");
     let pid_file = data.join("instance.pid");
@@ -127,5 +167,39 @@ mod win {
             SetForegroundWindow(hwnd);
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(v: &[&str]) -> Option<String> {
+        link_from(v.iter().map(|s| s.to_string()))
+    }
+
+    #[test]
+    fn single_fmm_argument_only() {
+        assert_eq!(args(&["fmm://join?v=1&url=x"]), Some("fmm://join?v=1&url=x".into()));
+        assert_eq!(args(&["FMM://join?v=1"]), Some("FMM://join?v=1".into()));
+        assert_eq!(args(&[]), None);
+        assert_eq!(args(&["fmm://join", "--autre"]), None);
+        assert_eq!(args(&["--x", "fmm://join"]), None);
+        assert_eq!(args(&["http://localhost"]), None);
+        assert_eq!(args(&["fmm://a
+b"]), None);
+    }
+
+    #[test]
+    fn link_roundtrip() {
+        let dir = std::env::temp_dir().join(format!("fmm-link-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        assert_eq!(take_link(&dir), None);
+        post_link(&dir, "fmm://join?v=1&url=x").unwrap();
+        assert_eq!(take_link(&dir).as_deref(), Some("fmm://join?v=1&url=x"));
+        assert_eq!(take_link(&dir), None);
+        fs::write(dir.join(PENDING_LINK), "http://pas-un-lien").unwrap();
+        assert_eq!(take_link(&dir), None);
+        let _ = fs::remove_dir_all(&dir);
     }
 }

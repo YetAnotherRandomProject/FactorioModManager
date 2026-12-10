@@ -261,21 +261,30 @@ fn server_settings_json(settings: &Settings) -> serde_json::Value {
         "token": if public { settings.factorio_token.as_str() } else { "" },
         "game_password": g.game_password,
         "require_user_verification": g.require_user_verification,
-        "max_upload_in_kilobytes_per_second": 0,
+        "max_upload_in_kilobytes_per_second": g.max_upload_in_kilobytes_per_second,
         "max_upload_slots": 5,
         "minimum_latency_in_ticks": 0,
         "max_heartbeats_per_second": 60,
         "ignore_player_limit_for_returning_players": false,
-        "allow_commands": "admins-only",
+        "allow_commands": allow_commands(&g.allow_commands),
         "autosave_interval": g.autosave_interval.max(1),
         "autosave_slots": g.autosave_slots.max(1),
-        "afk_autokick_interval": 0,
+        "afk_autokick_interval": g.afk_autokick_interval,
         "auto_pause": g.auto_pause,
         "auto_pause_when_players_connect": false,
         "only_admins_can_pause_the_game": g.only_admins_can_pause_the_game,
         "autosave_only_on_server": g.autosave_only_on_server,
         "non_blocking_saving": g.non_blocking_saving,
     })
+}
+
+/// Valeur acceptée par Factorio pour `allow_commands` (admins-only par défaut).
+pub fn allow_commands(v: &str) -> &'static str {
+    match v {
+        "true" => "true",
+        "false" => "false",
+        _ => "admins-only",
+    }
 }
 
 pub(crate) fn link_or_copy(src: &Path, dst: &Path) -> Result<()> {
@@ -352,6 +361,10 @@ pub fn prepare_run(app: &App, save: &SaveRec, exe: &Path, on_step: &dyn Fn(Strin
     }
     on_step("Mods de la save vérifiés, lancement du serveur".into());
     apply_mod_choices(&mods, save)?;
+    let added = enable_required_builtins(&mods, &data_dir(exe))?;
+    if !added.is_empty() {
+        app.game.push("manager", format!("Mods intégrés requis activés : {}", added.join(", ")));
+    }
     // mod-settings.dat fourni par l'admin : remplace celui que --sync-mods a tiré de la save.
     let custom = mod_settings_path(app, &save.id);
     if custom.is_file() {
@@ -410,6 +423,63 @@ fn apply_mod_choices(mods_dir: &Path, save: &SaveRec) -> Result<()> {
     }
     std::fs::write(&path, serde_json::to_vec_pretty(&list)?)?;
     Ok(())
+}
+
+/// Dossier `data` du headless (mods intégrés), à partir de `bin/x64/factorio`.
+fn data_dir(exe: &Path) -> PathBuf {
+    exe.ancestors().nth(3).map(|root| root.join("data")).unwrap_or_default()
+}
+
+/// Active les mods intégrés dont dépend un mod activé : une save d'une version antérieure ne
+/// connaît pas ceux apparus depuis (`recycler` en 2.1, requis par quality et space-age), et
+/// --sync-mods les laisse désactivés. Renvoie les mods activés ainsi.
+fn enable_required_builtins(mods_dir: &Path, data: &Path) -> Result<Vec<String>> {
+    let path = mods_dir.join("mod-list.json");
+    let mut list: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).context("lecture de mod-list.json")?)?;
+    let entries = list["mods"].as_array_mut().ok_or_else(|| anyhow!("mod-list.json illisible"))?;
+    // Dépendances : info.json des mods intégrés, puis celui des zips présents.
+    let mut deps: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+    for e in std::fs::read_dir(data).into_iter().flatten().flatten() {
+        let info = e.path().join("info.json");
+        if let Ok(v) = std::fs::read(&info).map_err(anyhow::Error::from).and_then(|b| Ok(serde_json::from_slice::<serde_json::Value>(&b)?)) {
+            let list = v["dependencies"].as_array().map(|a| a.iter().filter_map(|d| d.as_str().map(String::from)).collect()).unwrap_or_default();
+            deps.insert(e.file_name().to_string_lossy().into_owned(), list);
+        }
+    }
+    let builtins: std::collections::HashSet<String> = deps.keys().cloned().collect();
+    for e in std::fs::read_dir(mods_dir)?.flatten() {
+        let p = e.path();
+        if p.extension().is_some_and(|x| x == "zip")
+            && let Ok((info, _)) = fmm_core::store::read_zip(&p, false)
+        {
+            deps.entry(info.name.clone()).or_insert(info.dependencies);
+        }
+    }
+    let enabled = |entries: &Vec<serde_json::Value>, name: &str| {
+        name == "base" || entries.iter().any(|e| e["name"] == name && e["enabled"] != false)
+    };
+    let mut added = Vec::new();
+    let mut queue: Vec<String> =
+        entries.iter().filter(|e| e["enabled"] != false).filter_map(|e| e["name"].as_str().map(String::from)).collect();
+    queue.push("base".into());
+    while let Some(name) = queue.pop() {
+        for raw in deps.get(&name).cloned().unwrap_or_default() {
+            let Some(d) = fmm_core::version::Dependency::parse(&raw) else { continue };
+            if !d.kind.is_required() || !builtins.contains(&d.name) || enabled(entries, &d.name) {
+                continue;
+            }
+            match entries.iter_mut().find(|e| e["name"] == d.name.as_str()) {
+                Some(e) => e["enabled"] = serde_json::json!(true),
+                None => entries.push(serde_json::json!({ "name": d.name, "enabled": true })),
+            }
+            added.push(d.name.clone());
+            queue.push(d.name);
+        }
+    }
+    if !added.is_empty() {
+        std::fs::write(&path, serde_json::to_vec_pretty(&list)?)?;
+    }
+    Ok(added)
 }
 
 /// Listes de joueurs passées au jeu (--server-adminlist, --server-banlist, --server-whitelist).
@@ -886,6 +956,40 @@ pub fn delete(app: &App, id: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn enables_required_builtins() {
+        let root = std::env::temp_dir().join(format!("fmm-builtins-{}", new_id()));
+        let data = root.join("data");
+        let mods = root.join("mods");
+        for (name, deps) in [
+            ("base", "[]"),
+            ("recycler", r#"["base >= 2.1.0"]"#),
+            ("quality", r#"["base >= 2.1.0", "recycler >= 2.1.0"]"#),
+            ("space-age", r#"["base", "quality", "recycler", "? elevated-rails"]"#),
+            ("elevated-rails", r#"["base"]"#),
+        ] {
+            std::fs::create_dir_all(data.join(name)).unwrap();
+            std::fs::write(data.join(name).join("info.json"), format!(r#"{{"name":"{name}","dependencies":{deps}}}"#)).unwrap();
+        }
+        std::fs::create_dir_all(&mods).unwrap();
+        // Liste écrite par --sync-mods pour une save 2.0 : recycler désactivé, elevated-rails absent.
+        std::fs::write(
+            mods.join("mod-list.json"),
+            r#"{"mods":[{"name":"base","enabled":true},{"name":"quality","enabled":true},{"name":"space-age","enabled":true},{"name":"recycler","enabled":false}]}"#,
+        )
+        .unwrap();
+        let added = enable_required_builtins(&mods, &data).unwrap();
+        assert_eq!(added, vec!["recycler".to_string()]);
+        let list: serde_json::Value = serde_json::from_slice(&std::fs::read(mods.join("mod-list.json")).unwrap()).unwrap();
+        let state = |n: &str| list["mods"].as_array().unwrap().iter().find(|e| e["name"] == n).map(|e| e["enabled"] == true);
+        assert_eq!(state("recycler"), Some(true));
+        // Dépendance optionnelle : pas ajoutée.
+        assert_eq!(state("elevated-rails"), None);
+        // Rien à faire au second passage.
+        assert!(enable_required_builtins(&mods, &data).unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn cleans_names() {

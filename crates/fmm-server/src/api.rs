@@ -1,7 +1,7 @@
 //! API HTTP (`/api/...`) et service de l'interface web.
 
 use anyhow::anyhow;
-use axum::extract::{DefaultBodyLimit, FromRequestParts, Multipart, Path, State};
+use axum::extract::{DefaultBodyLimit, FromRequestParts, Multipart, Path, Query, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::sse::{Event, KeepAlive, Sse};
@@ -183,6 +183,16 @@ fn disk_free(path: &std::path::Path) -> Value {
 
 async fn status(State(app): State<App>, _u: User) -> Json<Value> {
     Json(status_json(&app))
+}
+
+#[derive(Deserialize)]
+struct MetricsQuery {
+    range: Option<String>,
+}
+
+/// Historique des ressources (`day` ou `week`), échantillonné par le manager.
+async fn metrics(_u: User, Query(q): Query<MetricsQuery>) -> Json<Value> {
+    Json(json!({ "samples": crate::metrics::history(q.range.as_deref().unwrap_or("day")) }))
 }
 
 async fn logs(State(app): State<App>, _u: User) -> Json<Value> {
@@ -749,6 +759,65 @@ async fn branch_put(State(app): State<App>, u: User, Path(branch): Path<String>,
     Ok(Json(json!({})))
 }
 
+/// Réglages modifiés qui ne s'appliquent qu'au lancement : redémarrage dès que le serveur est vide.
+pub(crate) static RESTART_WHEN_EMPTY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Commandes `/config set` pour appliquer à chaud les réglages modifiés (texte envoyé, texte
+/// affiché dans le journal), et vrai si d'autres réglages exigent un redémarrage.
+pub(crate) fn live_changes(old: &GameSettings, new: &GameSettings) -> (Vec<(String, String)>, bool) {
+    let mut cmds: Vec<(String, String)> = Vec::new();
+    let mut set = |key: &str, value: String, secret: bool| {
+        // Sans valeur, Factorio efface le réglage (mot de passe, description) ; `""` serait pris tel quel.
+        let cmd = if value.is_empty() { format!("/config set {key}") } else { format!("/config set {key} {value}") };
+        let shown = if secret && !value.is_empty() { format!("/config set {key} ***") } else { cmd.clone() };
+        cmds.push((cmd, shown));
+    };
+    let text = |v: &str| v.replace(['\n', '\r'], " ").trim().to_string();
+    if old.name != new.name {
+        set("name", text(&new.name), false);
+    }
+    if old.description != new.description {
+        set("description", text(&new.description), false);
+    }
+    if old.tags != new.tags {
+        set("tags", text(&new.tags.join(" ")), false);
+    }
+    if old.max_players != new.max_players {
+        set("max-players", new.max_players.to_string(), false);
+    }
+    if old.game_password != new.game_password {
+        set("password", text(&new.game_password), true);
+    }
+    if old.require_user_verification != new.require_user_verification {
+        set("require-user-verification", new.require_user_verification.to_string(), false);
+    }
+    if old.autosave_interval != new.autosave_interval {
+        set("autosave-interval", new.autosave_interval.max(1).to_string(), false);
+    }
+    if old.autosave_only_on_server != new.autosave_only_on_server {
+        set("autosave-only-on-server", new.autosave_only_on_server.to_string(), false);
+    }
+    if old.only_admins_can_pause_the_game != new.only_admins_can_pause_the_game {
+        set("only-admins-can-pause", new.only_admins_can_pause_the_game.to_string(), false);
+    }
+    if old.afk_autokick_interval != new.afk_autokick_interval {
+        set("afk-auto-kick", new.afk_autokick_interval.to_string(), false);
+    }
+    if old.max_upload_in_kilobytes_per_second != new.max_upload_in_kilobytes_per_second {
+        set("max-upload-speed", new.max_upload_in_kilobytes_per_second.to_string(), false);
+    }
+    if old.allow_commands != new.allow_commands {
+        set("allow-commands", saves::allow_commands(&new.allow_commands).to_string(), false);
+    }
+    let restart = old.port != new.port
+        || old.auto_pause != new.auto_pause
+        || old.autosave_slots != new.autosave_slots
+        || old.non_blocking_saving != new.non_blocking_saving
+        || old.visibility_public != new.visibility_public
+        || old.visibility_lan != new.visibility_lan;
+    (cmds, restart)
+}
+
 /// Branches dont la partie doit redémarrer sur la nouvelle version dès que le serveur est vide.
 pub(crate) static SWITCH_WHEN_EMPTY: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
@@ -1034,6 +1103,7 @@ async fn settings_put(State(app): State<App>, u: User, Json(b): Json<SettingsBod
         .map(|(k, _)| *k)
         .collect();
     app.audit(Some(&u.0.username), "settings.update", what.join(", "), json!({}));
+    let old_game = app.db().settings.game.clone();
     app.update(|db| {
         if let Some(g) = b.game {
             db.settings.game = g;
@@ -1084,7 +1154,22 @@ async fn settings_put(State(app): State<App>, u: User, Json(b): Json<SettingsBod
             }
         }
     })?;
-    Ok(Json(settings_json(&app)))
+    let mut out = settings_json(&app);
+    let new_game = app.db().settings.game.clone();
+    if old_game != new_game && app.game.state().status == Status::Running {
+        let (cmds, restart) = live_changes(&old_game, &new_game);
+        out["applied"] = json!({ "live": cmds.len(), "restart_when_empty": restart });
+        for (cmd, shown) in cmds {
+            if let Err(e) = game::rcon_shown(&app, &cmd, &shown).await {
+                app.game.push("error", format!("Réglage non appliqué à chaud ({shown}) : {e:#}"));
+            }
+        }
+        if restart {
+            RESTART_WHEN_EMPTY.store(true, std::sync::atomic::Ordering::SeqCst);
+            app.game.push("manager", "Réglages modifiés : la partie redémarrera dès que le serveur sera vide".to_string());
+        }
+    }
+    Ok(Json(out))
 }
 
 // ---------------------------------------------------------------- comptes
@@ -1171,6 +1256,7 @@ pub fn router(app: App) -> Router {
         .route("/login", post(login))
         .route("/logout", post(logout))
         .route("/status", get(status))
+        .route("/metrics", get(metrics))
         .route("/logs", get(logs))
         .route("/logs/stream", get(logs_stream))
         .route("/console", post(console))
@@ -1238,4 +1324,28 @@ pub async fn serve(app: App) -> anyhow::Result<()> {
         })
         .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn live_settings_changes() {
+        let old = GameSettings::default();
+        let mut new = old.clone();
+        new.game_password = "secret mdp".into();
+        new.max_players = 8;
+        let (cmds, restart) = live_changes(&old, &new);
+        assert!(!restart);
+        assert_eq!(cmds[0], ("/config set max-players 8".to_string(), "/config set max-players 8".to_string()));
+        assert_eq!(cmds[1], ("/config set password secret mdp".to_string(), "/config set password ***".to_string()));
+        // Mot de passe retiré : chaîne vide explicite. Port : seulement au lancement.
+        let mut back = new.clone();
+        back.game_password.clear();
+        back.port = 34198;
+        let (cmds, restart) = live_changes(&new, &back);
+        assert!(restart);
+        assert_eq!(cmds, vec![("/config set password".to_string(), "/config set password".to_string())]);
+    }
 }

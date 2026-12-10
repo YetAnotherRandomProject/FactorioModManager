@@ -1,87 +1,113 @@
-name: Docker
-
-# Image du serveur manager (deploy/Dockerfile) publiée sur Docker Hub.
-# Secrets du dépôt à créer (Settings > Secrets and variables > Actions) :
-#   DOCKERHUB_USERNAME : compte Docker Hub
-#   DOCKERHUB_TOKEN    : jeton d'accès Docker Hub (Account settings > Personal access tokens, droit Read & Write)
-# Variable facultative DOCKERHUB_IMAGE (ex. moncompte/fmm-server) ; par défaut <DOCKERHUB_USERNAME>/fmm-server.
+# Publie l'image du serveur manager (deploy/Dockerfile) sur Docker Hub.
 #
-# Étiquettes produites :
-#   master          -> latest, master, sha-<court>
-#   autre branche   -> <branche>, sha-<court>
-#   tag v1.2.3      -> 1.2.3, 1.2
-# Sur une pull request, l'image est seulement construite (rien n'est poussé).
+# Secrets requis (Settings > Secrets and variables > Actions) :
+#   DOCKERHUB_USERNAME  compte Docker Hub
+#   DOCKERHUB_TOKEN     jeton d'accès Docker Hub (Read & Write)
+# Variable facultative :
+#   DOCKERHUB_IMAGE     nom complet de l'image (défaut : <DOCKERHUB_USERNAME>/fmm-server)
+#
+# Étiquettes : push sur master -> latest, master, sha-<court> ; tag vX.Y.Z -> X.Y.Z, X.Y.
+# amd64 et arm64 sont construits sur des runners natifs puis réunis dans un seul manifeste.
+name: Docker
 
 on:
   push:
     branches: [master, server-manager]
     tags: ["v*"]
-    paths:
-      - "crates/fmm-core/**"
-      - "crates/fmm-server/**"
-      - "web/**"
-      - "deploy/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - ".github/workflows/docker.yml"
-  pull_request:
-    paths:
-      - "crates/fmm-core/**"
-      - "crates/fmm-server/**"
-      - "web/**"
-      - "deploy/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - ".github/workflows/docker.yml"
   workflow_dispatch:
 
 concurrency:
   group: docker-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
+env:
+  IMAGE: ${{ vars.DOCKERHUB_IMAGE || format('{0}/fmm-server', secrets.DOCKERHUB_USERNAME) }}
 
 jobs:
-  image:
-    name: Build & push
-    runs-on: ubuntu-latest
-    env:
-      PUSH: ${{ github.event_name != 'pull_request' }}
-      IMAGE: ${{ vars.DOCKERHUB_IMAGE || format('{0}/fmm-server', secrets.DOCKERHUB_USERNAME) }}
+  build:
+    name: Image (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
+      - name: Secrets Docker Hub présents ?
+        env:
+          USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -z "$USERNAME" ] || [ -z "$TOKEN" ]; then
+            echo "::error::Secrets DOCKERHUB_USERNAME / DOCKERHUB_TOKEN manquants dans le dépôt."
+            exit 1
+          fi
+          echo "PLATFORM_PAIR=$(echo '${{ matrix.platform }}' | tr / -)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
-
       - uses: docker/setup-buildx-action@v3
-
-      - name: Login to Docker Hub
-        if: env.PUSH == 'true'
-        uses: docker/login-action@v3
+      - uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Tags
-        id: meta
+      - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.IMAGE || 'fmm-server' }}
-          tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=ref,event=branch
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=sha,format=short
-            type=ref,event=pr
-
-      - name: Build${{ env.PUSH == 'true' && ' & push' || '' }}
+          images: ${{ env.IMAGE }}
+      - id: build
         uses: docker/build-push-action@v6
         with:
           context: .
           file: deploy/Dockerfile
-          platforms: linux/amd64
-          push: ${{ env.PUSH == 'true' }}
-          tags: ${{ steps.meta.outputs.tags }}
+          platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ env.PLATFORM_PAIR }}
+          cache-to: type=gha,mode=max,scope=${{ env.PLATFORM_PAIR }}
+      - name: Exporter le digest
+        run: |
+          mkdir -p "${{ runner.temp }}/digests"
+          digest="${{ steps.build.outputs.digest }}"
+          touch "${{ runner.temp }}/digests/${digest#sha256:}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ env.PLATFORM_PAIR }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  merge:
+    name: Manifeste multi-arch
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-*
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=ref,event=branch
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+      - name: Créer et pousser le manifeste
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          docker buildx imagetools create \
+            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf '${{ env.IMAGE }}@sha256:%s ' *)
+      - name: Vérifier
+        run: docker buildx imagetools inspect "${{ env.IMAGE }}:${{ steps.meta.outputs.version }}"

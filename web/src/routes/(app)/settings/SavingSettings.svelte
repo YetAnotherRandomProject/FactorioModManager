@@ -86,7 +86,8 @@
 			draft = draftOf(result);
 			audit.record('settings.update', { kind: 'settings', id: 'saving' }, { keys: changed.join(', ') });
 			// Les défauts planifiés s'appliquent tout de suite ; les clés de server-settings.json au prochain démarrage.
-			const nextStart = changed.some((k) => k !== 'scheduled');
+			// En production, le manager les applique à chaud (RCON) ou redémarre dès que le serveur est vide.
+			const nextStart = !mode.live && changed.some((k) => k !== 'scheduled');
 			notifySaved(t(`${P}.saved`), nextStart);
 		} catch (e) {
 			serverError = apiErrorText(e);

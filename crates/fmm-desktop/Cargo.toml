@@ -44,6 +44,8 @@ publisher = "YetAnotherRandomProject"
 category = "Game"
 icons = ["ui/icon.png", "ui/icon.ico"]
 binaries = [{ path = "FactorioModManager", main = true }]
+# Liens « fmm://join?v=1&url=… » affichés par l'interface web du serveur manager (NSIS : HKCU).
+deep-link-protocols = [{ schemes = ["fmm"], name = "Factorio Mod Manager" }]
 
 [package.metadata.packager.nsis]
 # Installation par utilisateur (pas de droits administrateur) : l'auto-update peut
