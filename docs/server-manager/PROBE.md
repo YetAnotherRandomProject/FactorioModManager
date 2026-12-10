@@ -21,20 +21,42 @@ l'envoie en JSON sur un socket Unix. Elle ne modifie aucun état du jeu : pas de
 
 ## Events
 
+Tous les events portent `t` (ms depuis le chargement de la sonde) et `tick` (tick du jeu, lu à
+chaque `Map::runUpdateTick`).
+
 - Les 68 fonctions `GameEvents::send*` du binaire (`sendPlayerColorChanged` exclue : arguments
   flottants), nommées comme l'event Lua sans `on_` : `chunk_generated`, `console_chat`,
-  `player_built_entity`, `post_entity_died`, `player_changed_position`…
-- `player_position` : déplacement d'un personnage (`Character::onChangePosition`), au plus une
-  fois par intervalle par joueur (`FMM_PROBE_POSITION_MS`, 100 ms par défaut, 0 = coupé).
-- `research_finished` : `AchievementStats::onResearchFinished` (id numérique de la technologie).
+  `player_built_entity`, `post_entity_died`, `player_changed_position`… Données : `player` quand
+  le premier argument est un `Player*`, `message` pour `console_chat`.
+- Hooks spécifiques (build vérifiée seulement, voir `SPECIALS` dans `probe.rs`) :
 
-Données extraites aujourd'hui : `player` (index Lua, à partir de 1) quand le premier argument est
-un `Player*`, le texte de `console_chat`, la position de `player_position`. Les autres events
-n'ont que leur nom et `t` (ms depuis le chargement de la sonde).
+| Event | Fonction du jeu | Données | Vérifié |
+|---|---|---|---|
+| `player_position` | `Character::onChangePosition` | `player`, `x`, `y` | non (client requis) |
+| `player_joined_game` | `InputActionHandler::playerJoinGame` | `player_name` | non (client requis) |
+| `player_died` | `Player::onCharacterDied` | `player`, `player_name`, `cause` | non (client requis) |
+| `player_respawned` | `Player::respawn` | `player`, `player_name` | non (client requis) |
+| `player_removed` | `Map::removePlayer` | `player`, `player_name` | non (client requis) |
+| `player_changed_force` | `Player::setForce` | `player`, `player_name`, `old_force_id`, `force_id` | non (client requis) |
+| `player_kicked` | `CommandProcessor::kickPlayer` | `player`, `player_name`, `reason` | non (client requis) |
+| `player_muted` | `CommandProcessor::mutePlayer` | `player`, `player_name` | non (client requis) |
+| `player_banned` | `CommandProcessor::banPlayer` | `player_name`, `reason` | oui |
+| `player_unbanned` | `CommandProcessor::unbanPlayer` | `player_name` | oui |
+| `achievement_gained` | `InputActionHandler::achievementGained` | `achievement`, `player`, `player_name` | non (client requis) |
+| `research_started` | `ResearchManager::startNewResearch` | `technology`, `force` | non |
+| `research_finished` | `Technology::setResearchedAndApply` | `technology`, `force` | oui |
+| `research_queued` | `ResearchManager::enqueueResearch` | `technology`, `player`, `player_name` | oui |
+| `research_cancelled` | `ResearchManager::cancelResearch` | `technology`, `player`, `player_name` | non |
+| `entity_died` | `EntityWithHealth::dieInternal` | `entity`, `x`, `y`, `cause`, `cause_force_id` | oui |
+| `rocket_launch_ordered` | `RocketSilo::launchRocket` | `entity`, `x`, `y` | non |
 
-Les events de Factorio dont le code est recopié dans la fonction appelante (« inlinés » : joueur
-mort, fusée lancée…) n'ont pas de fonction `send*` : il faut détourner la fonction qui les
-déclenche, au cas par cas.
+`player` est l'index Lua (à partir de 1). « Vérifié » : déclenché sur un serveur de test
+(commandes Lua et console) et données contrôlées. Les events joueur demandent un vrai client
+connecté. Un hook d'entrée signale un appel de la fonction : les sorties anticipées connues sont
+reproduites dans le détour (entité déjà morte, force inchangée, joueur déjà retiré, silo sans
+fusée), d'autres peuvent subsister.
+
+Ce qui reste à ajouter : [PROBE-EVENTS.md](PROBE-EVENTS.md).
 
 ## Protocole
 
@@ -42,8 +64,9 @@ Une ligne JSON par event sur le socket `fmm-probe.sock` du dossier de la partie 
 
 ```json
 {"ev":"probe_hello","pid":123,"build_id":"e93d…","layout":true,"hooks":["…"],"missing":[]}
-{"ev":"console_chat","t":12007,"player":null,"message":"bonjour"}
-{"ev":"player_position","t":15230,"player":1,"x":12.5,"y":-3.25}
+{"ev":"console_chat","t":12007,"tick":2140,"player":null,"message":"bonjour"}
+{"ev":"entity_died","t":9995,"tick":2259,"entity":"iron-chest","x":20.5,"y":-3.5,"cause":"gun-turret","cause_force_id":2}
+{"ev":"player_position","t":15230,"tick":2600,"player":1,"x":12.5,"y":-3.25}
 {"ev":"probe_dropped","count":42}
 ```
 
@@ -63,7 +86,7 @@ Le manager publie chaque event (hors `probe_hello` et `probe_dropped`, journalis
 
 1. Les events par nom continuent de fonctionner si les symboles existent toujours (sinon ils sont
    listés dans `missing`).
-2. Pour réactiver les données joueur : vérifier au désassemblage `player_index` (lu dans
-   `GameEvents::sendPlayerChangedPosition`, `movzwl 0x28(…)`) et la chaîne
-   `Character` → contrôleur → `Player` (`Character::onChangePosition`), puis mettre à jour
+2. Pour réactiver les hooks spécifiques : revérifier chaque offset de `Layout` dans la fonction
+   du jeu citée en commentaire (les getters Lua `LuaEntity::luaReadName`,
+   `LuaGameScript::luaReadTick`… montrent directement les chaînes d'accès), puis mettre à jour
    `LAYOUT_BUILD` et les offsets.
