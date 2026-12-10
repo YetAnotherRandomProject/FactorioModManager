@@ -6,7 +6,7 @@
 //! jamais la mémoire du jeu.
 
 use crate::hooks::{Arg, EVENTS};
-use object::{Object, ObjectSymbol};
+use object::{Object, ObjectSection, ObjectSymbol};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::io::{BufWriter, Write};
@@ -351,10 +351,26 @@ fn on_call(i: usize, a: [usize; 4]) {
         let Some(f) = special(kind, a, at, l) else { return };
         (name, f)
     };
-    let msg = Msg { at, tick: TICK.load(Relaxed), ev, fields };
+    queue(tx, Msg { at, tick: TICK.load(Relaxed), ev, fields });
+}
+
+fn queue(tx: &SyncSender<Msg>, msg: Msg) {
     if let Err(TrySendError::Full(_) | TrySendError::Disconnected(_)) = tx.try_send(msg) {
         DROPPED.fetch_add(1, Relaxed);
     }
+}
+
+/// Event de chaque point d'émission détourné (indice passé par le trampoline).
+static SITE_EVENTS: OnceLock<Vec<&'static str>> = OnceLock::new();
+
+/// Passage par un point d'émission : l'event, sans données pour l'instant. `regs` (registres au
+/// moment du passage, voir `hook::install_site`) servira à lire les données au cas par cas.
+extern "C" fn on_site(index: usize, _regs: *const u64) {
+    let _ = std::panic::catch_unwind(|| {
+        let (Some(tx), Some(events)) = (TX.get(), SITE_EVENTS.get()) else { return };
+        let Some(&ev) = events.get(index) else { return };
+        queue(tx, Msg { at: Instant::now(), tick: TICK.load(Relaxed), ev, fields: Vec::new() });
+    });
 }
 
 /// Données d'un hook spécial ; `None` : pas d'event à émettre.
@@ -504,7 +520,7 @@ fn start() -> Result<(), String> {
         .filter(|s| !s.is_empty())
         .collect();
 
-    let (build_id, found) = resolve(&exe)?;
+    let Resolved { build_id, found, sites, refused } = resolve(&exe, &exclude)?;
     let layout = (build_id == LAYOUT_BUILD).then_some(&LAYOUT_2_1_25);
     if let Some(l) = layout {
         let _ = LAYOUT.set(l);
@@ -543,6 +559,34 @@ fn start() -> Result<(), String> {
         }
     }
 
+    // Points d'émission : seulement sur une build vérifiée (table des ids d'events).
+    let mut site_events: Vec<&'static str> = Vec::new();
+    let mut site_at = Vec::new();
+    if layout.is_some() && !std::is_x86_feature_detected!("xsave") {
+        eprintln!("[fmm-probe] processeur sans XSAVE : points d'émission ignorés");
+    } else if layout.is_some() {
+        for site in &sites {
+            site_events.push(site.event);
+            site_at.push(bias + site.at);
+        }
+    }
+    let _ = SITE_EVENTS.set(site_events.clone());
+    let mut site_ok = 0;
+    for (k, at) in site_at.iter().enumerate() {
+        match unsafe { crate::hook::install_site(*at, on_site, k) } {
+            Ok(()) => site_ok += 1,
+            Err(e) => eprintln!("[fmm-probe] point d'émission {} ({at:#x}) : {e}", site_events[k]),
+        }
+    }
+    let mut site_names: Vec<&str> = site_events.clone();
+    site_names.sort_unstable();
+    site_names.dedup();
+    for name in site_names.iter().copied() {
+        if !active.contains(&name) {
+            active.push(name);
+        }
+    }
+
     let hello = json!({
         "ev": "probe_hello",
         "pid": std::process::id(),
@@ -550,10 +594,12 @@ fn start() -> Result<(), String> {
         "layout": layout.is_some(),
         "hooks": active,
         "missing": missing,
+        "sites": site_ok,
+        "sites_refused": refused,
     })
     .to_string();
     eprintln!(
-        "[fmm-probe] {} hooks actifs, {} absents (build {build_id}, données détaillées : {})",
+        "[fmm-probe] {} events écoutés, {} absents, {site_ok} points d'émission (build {build_id}, données détaillées : {})",
         active.len(),
         missing.len(),
         if layout.is_some() { "oui" } else { "non, version non vérifiée" }
@@ -577,8 +623,19 @@ fn symbol(i: usize) -> &'static str {
     }
 }
 
-/// Build ID et adresse (non relogée) de chaque symbole voulu, lus dans la table du binaire.
-fn resolve(exe: &Path) -> Result<(String, Vec<Option<u64>>), String> {
+struct Resolved {
+    build_id: String,
+    /// Adresse (non relogée) de chaque symbole voulu.
+    found: Vec<Option<u64>>,
+    /// Points d'émission retenus (adresses non relogées).
+    sites: Vec<crate::sites::Site>,
+    /// Points d'émission écartés (saut vers l'intérieur des octets à remplacer…).
+    refused: usize,
+}
+
+/// Lit le binaire : build ID, symboles voulus, et points d'émission des events qui n'ont pas
+/// déjà un hook (ni exclus) en dehors des fonctions déjà détournées.
+fn resolve(exe: &Path, exclude: &[String]) -> Result<Resolved, String> {
     let file = std::fs::File::open(exe).map_err(|e| format!("{} : {e}", exe.display()))?;
     let len = file.metadata().map_err(|e| e.to_string())?.len() as usize;
     // SAFETY : projection en lecture seule, libérée avant de sortir.
@@ -600,15 +657,50 @@ fn resolve(exe: &Path) -> Result<(String, Vec<Option<u64>>), String> {
             .unwrap_or_default();
         let wanted: HashMap<&str, usize> = (0..SYMBOLS).map(|i| (symbol(i), i)).collect();
         let mut found = vec![None; SYMBOLS];
+        let mut funcs: Vec<(usize, usize)> = Vec::new();
+        // Fonctions détournées et event que chacune signale.
+        let mut hooked: Vec<(usize, usize, &str)> = Vec::new();
         for sym in obj.symbols() {
+            let (addr, size) = (sym.address() as usize, sym.size() as usize);
+            if sym.kind() == object::SymbolKind::Text && addr != 0 && size != 0 {
+                funcs.push((addr, size));
+            }
             if let Ok(name) = sym.name()
                 && let Some(&i) = wanted.get(name)
-                && sym.address() != 0
+                && addr != 0
             {
-                found[i] = Some(sym.address());
+                found[i] = Some(addr as u64);
+                if i < HOOKS {
+                    hooked.push((addr, size, hook_name(i)));
+                }
             }
         }
-        Ok((build_id, found))
+        funcs.sort_unstable();
+        funcs.dedup_by_key(|f| f.0);
+
+        let mut sites = Vec::new();
+        let mut refused = 0;
+        if build_id == LAYOUT_BUILD
+            && let Some(text) = obj.section_by_name(".text")
+            && let Ok(code) = text.data()
+        {
+            let (all, r) = crate::sites::scan(code, text.address() as usize, &funcs);
+            refused = r;
+            // Un point d'émission dans une fonction déjà détournée pour le même event ferait
+            // doublon ; ailleurs (ou pour un autre event), c'est une émission de plus. Les events
+            // des hooks spécifiques gardent leur seul hook (il porte les données, et le jeu
+            // émet parfois l'event un tick après l'appel détourné).
+            sites = all
+                .into_iter()
+                .filter(|s| {
+                    s.event != "tick"
+                        && !SPECIALS.iter().any(|sp| sp.0 == s.event)
+                        && !exclude.iter().any(|e| e == s.event)
+                        && !hooked.iter().any(|&(a, n, ev)| ev == s.event && (a..a + n.max(1)).contains(&s.at))
+                })
+                .collect();
+        }
+        Ok(Resolved { build_id, found, sites, refused })
     })();
     unsafe { libc::munmap(map, len) };
     out

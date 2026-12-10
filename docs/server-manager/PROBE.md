@@ -5,11 +5,21 @@ events du jeu au manager **sans mod ni script dans la save** : les succès Steam
 
 ## Principe
 
-Le moteur émet chaque event des mods par une fonction `GameEvents::send*`. Le test « un script
-est-il abonné à cet event ? » est fait **dans** cette fonction : le moteur l'appelle donc toujours.
-La sonde détourne l'entrée de ces fonctions (saut vers un détour, puis retour à la fonction
-d'origine par un trampoline), lit quelques champs et met l'event dans une file. Un thread à part
-l'envoie en JSON sur un socket Unix. Elle ne modifie aucun état du jeu : pas de désynchronisation.
+Le moteur émet les events des mods de deux façons, et le test « un script est-il abonné à cet
+event ? » vient toujours **après** le point où la sonde se branche : les events arrivent donc
+même quand aucun script ne les écoute.
+
+- Par une fonction `GameEvents::send*` : la sonde détourne son entrée (saut vers un détour, puis
+  retour à la fonction d'origine par un trampoline) et lit les arguments.
+- Par un code d'envoi recopié (« inliné ») dans la fonction qui déclenche l'event : il commence
+  toujours par ranger l'id de l'event (`mov dword [rbp-d], ID`) puis lire le script de la carte
+  (`[… + 0x490]`). La sonde cherche ce motif dans le code du jeu au démarrage et y pose un hook
+  au milieu de la fonction (`jmp rel32` vers un trampoline qui sauvegarde tout l'état, registres
+  vectoriels compris, signale l'event, restaure l'état et reprend). Un point n'est retenu que s'il
+  est une instruction du code et qu'aucun saut ne vise les octets remplacés.
+
+La sonde met l'event dans une file ; un thread à part l'envoie en JSON sur un socket Unix. Elle
+ne modifie aucun état du jeu : pas de désynchronisation.
 
 - Fonctions trouvées par leur **nom** dans la table des symboles du binaire (le headless Linux
   n'est pas « strippé ») : pas de signature binaire à maintenir.
@@ -24,10 +34,19 @@ l'envoie en JSON sur un socket Unix. Elle ne modifie aucun état du jeu : pas de
 Tous les events portent `t` (ms depuis le chargement de la sonde) et `tick` (tick du jeu, lu à
 chaque `Map::runUpdateTick`).
 
+Sur 2.1.25, 217 des 227 events de `defines.events` sont couverts, plus `on_tick` (le champ
+`tick`), `player_position` et `custom_input`. Noms : l'event Lua sans `on_`.
+
 - Les 68 fonctions `GameEvents::send*` du binaire (`sendPlayerColorChanged` exclue : arguments
-  flottants), nommées comme l'event Lua sans `on_` : `chunk_generated`, `console_chat`,
-  `player_built_entity`, `post_entity_died`, `player_changed_position`… Données : `player` quand
-  le premier argument est un `Player*`, `message` pour `console_chat`.
+  flottants) : `chunk_generated`, `console_chat`, `built_entity`, `post_entity_died`,
+  `player_changed_position`… Données : `player` quand le premier argument est un `Player*`,
+  `message` pour `console_chat`.
+- Les points d'émission inlinés (139 sur 2.1.25, build vérifiée seulement : la table des ids
+  d'events en dépend) : `rocket_launched`, `player_mined_entity`, `surface_created`,
+  `marked_for_deconstruction`, `cargo_pod_delivered_cargo`… **Nom et tick seulement** pour
+  l'instant ; le trampoline transmet les registres du moment, de quoi lire les données event par
+  event. Un point d'émission situé dans une fonction déjà détournée pour le même event, ou d'un
+  event qui a un hook spécifique, est ignoré (doublon).
 - Hooks spécifiques (build vérifiée seulement, voir `SPECIALS` dans `probe.rs`) :
 
 | Event | Fonction du jeu | Données | Vérifié |
@@ -56,22 +75,24 @@ connecté. Un hook d'entrée signale un appel de la fonction : les sorties antic
 reproduites dans le détour (entité déjà morte, force inchangée, joueur déjà retiré, silo sans
 fusée), d'autres peuvent subsister.
 
-Ce qui reste à ajouter : [PROBE-EVENTS.md](PROBE-EVENTS.md).
+Couverture event par event et ce qui reste : [PROBE-EVENTS.md](PROBE-EVENTS.md).
 
 ## Protocole
 
 Une ligne JSON par event sur le socket `fmm-probe.sock` du dossier de la partie :
 
 ```json
-{"ev":"probe_hello","pid":123,"build_id":"e93d…","layout":true,"hooks":["…"],"missing":[]}
+{"ev":"probe_hello","pid":123,"build_id":"e93d…","layout":true,"hooks":["…"],"missing":[],"sites":139,"sites_refused":0}
 {"ev":"console_chat","t":12007,"tick":2140,"player":null,"message":"bonjour"}
 {"ev":"entity_died","t":9995,"tick":2259,"entity":"iron-chest","x":20.5,"y":-3.5,"cause":"gun-turret","cause_force_id":2}
 {"ev":"player_position","t":15230,"tick":2600,"player":1,"x":12.5,"y":-3.25}
+{"ev":"rocket_launched","t":68382,"tick":5744}
 {"ev":"probe_dropped","count":42}
 ```
 
-Le manager publie chaque event (hors `probe_hello` et `probe_dropped`, journalisés) sur
-`Game::events` (`tokio::sync::broadcast`).
+Dans `probe_hello`, `hooks` liste les events écoutés et `sites` compte les points d'émission
+posés (`sites_refused` : motifs trouvés mais écartés). Le manager publie chaque event (hors
+`probe_hello` et `probe_dropped`, journalisés) sur `Game::events` (`tokio::sync::broadcast`).
 
 ## Configuration
 
@@ -79,14 +100,16 @@ Le manager publie chaque event (hors `probe_hello` et `probe_dropped`, journalis
 |---|---|
 | `FMM_PROBE=off` | Coupe la sonde. |
 | `FMM_PROBE_LIB` | Chemin de la bibliothèque (défaut `/usr/local/lib/fmm/libfmm_probe.so`). |
-| `FMM_PROBE_EXCLUDE` | Events à ne pas détourner, séparés par des virgules (passée au jeu). |
+| `FMM_PROBE_EXCLUDE` | Events à ne pas détourner (fonctions et points d'émission), séparés par des virgules (passée au jeu). |
 | `FMM_PROBE_POSITION_MS` | Intervalle des positions (passée au jeu). |
 
 ## Nouvelle version de Factorio
 
 1. Les events par nom continuent de fonctionner si les symboles existent toujours (sinon ils sont
    listés dans `missing`).
-2. Pour réactiver les hooks spécifiques : revérifier chaque offset de `Layout` dans la fonction
+2. Pour réactiver les points d'émission : mettre à jour `EVENT_NAMES` dans `sites.rs` (ordre de
+   `defines.events`, lu dans le jeu) et vérifier `SCRIPT_FIELD` (le `+0x490` lu juste après l'id).
+3. Pour réactiver les hooks spécifiques : revérifier chaque offset de `Layout` dans la fonction
    du jeu citée en commentaire (les getters Lua `LuaEntity::luaReadName`,
    `LuaGameScript::luaReadTick`… montrent directement les chaînes d'accès), puis mettre à jour
    `LAYOUT_BUILD` et les offsets.
