@@ -1,7 +1,7 @@
-//! Client du serveur manager (fmm-server) : liens `fmm://join`, modpack public de la partie en
+//! Client du serveur manager ([FactorioServerManager](https://github.com/YetAnotherRandomProject/FactorioServerManager)) : liens `fmm://join`, modpack public de la partie en
 //! cours (`/api/public/modpack`) et téléchargement des zips qu'il sert, SHA-1 vérifié.
 //!
-//! Version minimale du §7 de docs/server-manager/PLAN.md : pas encore de signature ed25519
+//! Version minimale du §7 de docs/PLAN.md du dépôt FactorioServerManager : pas encore de signature ed25519
 //! (le serveur ne la fournit pas). Tout ce qui vient du manager est validé avant usage.
 
 use anyhow::{Context, Result, anyhow, bail};

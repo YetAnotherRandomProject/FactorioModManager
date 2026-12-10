@@ -2,7 +2,7 @@
 //!
 //! `mod-settings.dat` : version du jeu (4 × u16), un octet (0), puis un property tree : un
 //! dictionnaire à trois entrées (`startup`, `runtime-global`, `runtime-per-user`) qui associe à
-//! chaque nom de réglage un dictionnaire `{ value = … }` (voir tools/spike/RESULTS.md).
+//! chaque nom de réglage un dictionnaire `{ value = … }` (voir tools/spike/RESULTS.md du dépôt FactorioServerManager).
 //!
 //! Chaque nœud : type (u8), drapeau « any-type » (u8), puis le contenu. Les chaînes ont un octet
 //! « vide », puis une longueur sur 1 octet (ou 0xFF suivi d'un u32) et les octets UTF-8. Les
@@ -340,9 +340,9 @@ pub fn version_words(version: &str) -> [u16; 4] {
 mod tests {
     use super::*;
 
-    const CUSTOM: &[u8] = include_bytes!("../../../tools/spike/fixtures/saves/2.1.25/mod-settings.custom.dat");
-    const DEFAULT: &[u8] = include_bytes!("../../../tools/spike/fixtures/saves/2.1.25/mod-settings.default.dat");
-    const OLD: &[u8] = include_bytes!("../../../tools/spike/fixtures/saves/2.0.77/mod-settings.custom.dat");
+    const CUSTOM: &[u8] = include_bytes!("../fixtures/2.1.25/mod-settings.custom.dat");
+    const DEFAULT: &[u8] = include_bytes!("../fixtures/2.1.25/mod-settings.default.dat");
+    const OLD: &[u8] = include_bytes!("../fixtures/2.0.77/mod-settings.custom.dat");
 
     #[test]
     fn reads_spike_fixture() {

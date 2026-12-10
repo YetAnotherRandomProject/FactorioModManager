@@ -173,7 +173,7 @@ mod tests {
     }
 
     fn fixture(rel: &str) -> std::path::PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/spike/fixtures/saves").join(rel)
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures").join(rel)
     }
 
     /// Saves créées par le spike avec un vrai headless : level-init.dat garde fmm-spike-plain

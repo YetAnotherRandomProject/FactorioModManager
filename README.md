@@ -32,9 +32,9 @@ Télécharger l'installateur de la [dernière release](https://github.com/YetAno
 Le dépôt est un workspace Cargo :
 
 - `crates/fmm-desktop` : l'application de bureau (paquet `factorio-mod-manager`) ;
-- `crates/fmm-server` : le serveur manager, en cours de développement (Linux et Docker uniquement, voir [le plan](docs/server-manager/PLAN.md)).
+- `crates/fmm-core` : code commun (versions, saves, portail, dépôt de mods, client du serveur manager).
 
-À la racine, `cargo run`, `cargo build` et `cargo test` ne visent que l'application de bureau.
+Le serveur manager a son propre dépôt : [FactorioServerManager](https://github.com/YetAnotherRandomProject/FactorioServerManager).
 
 ```sh
 cargo run            # lancer l'application

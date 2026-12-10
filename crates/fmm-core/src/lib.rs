@@ -1,5 +1,5 @@
-//! Code commun à l'application de bureau et au serveur manager : versions, lecture des
-//! sauvegardes, client du portail de mods, dépôt de mods.
+//! Code de l'application de bureau hors interface : versions, lecture des sauvegardes, client du
+//! portail de mods, dépôt de mods, client du serveur manager.
 
 pub mod changelog;
 pub mod manager;
