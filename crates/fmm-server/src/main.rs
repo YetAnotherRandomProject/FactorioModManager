@@ -23,6 +23,8 @@ mod modinfo;
 #[cfg(unix)]
 mod notify;
 #[cfg(unix)]
+mod probe;
+#[cfg(unix)]
 mod rcon;
 #[cfg(unix)]
 mod saves;

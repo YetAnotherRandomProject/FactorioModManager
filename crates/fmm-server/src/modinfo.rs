@@ -27,7 +27,7 @@ use crate::api::{ApiError, ApiResult, User};
 use crate::game::{self, Status};
 use crate::headless;
 use crate::saves;
-use crate::state::{App, ModStatus, Role, SaveRec, now};
+use crate::state::{App, ModStatus, Role, SaveMod, SaveRec, now};
 
 /// Change quand le contenu du cache change de forme.
 const SCHEMA: u32 = 1;
@@ -918,6 +918,11 @@ pub async fn apply_runtime(app: &App, values: &BTreeMap<String, Value>) -> Resul
     Ok(errors)
 }
 
+/// Vrai si un mod hors jeu de base et DLC officiels est actif (seuls ceux-là ont des réglages).
+fn has_third_party_mods(mods: &[SaveMod]) -> bool {
+    mods.iter().any(|m| m.enabled && !BUILTINS.contains(&m.name.as_str()))
+}
+
 /// Valeurs runtime-global de la partie en cours.
 async fn live_runtime(app: &App) -> Option<Value> {
     let cmd = "/sc local t={} for k,v in pairs(settings.global) do local x=v.value if type(x)==\"table\" then \
@@ -1000,7 +1005,8 @@ async fn save_form(State(app): State<App>, _u: User, Path(id): Path<String>) -> 
     let (ms, source) = effective(&app, &s);
     let st = app.game.state();
     let running = st.save_id.as_deref() == Some(&id) && st.status == Status::Running;
-    let live = if running { live_runtime(&app).await } else { None };
+    // Le `/sc` coupe les succès Steam : inutile (et nuisible) sans mod tiers actif.
+    let live = if running && has_third_party_mods(&s.mods) { live_runtime(&app).await } else { None };
     Ok(Json(json!({
         "key": key,
         "inspection": insp,

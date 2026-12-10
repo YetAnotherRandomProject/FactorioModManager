@@ -1,0 +1,18 @@
+[package]
+name = "fmm-probe"
+version.workspace = true
+edition.workspace = true
+description = "Sonde chargée dans le headless Factorio (LD_PRELOAD) : relaie les events du jeu au manager"
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+# Ne vise que le headless Linux x86_64 : ailleurs, la bibliothèque est vide.
+[target.'cfg(all(target_os = "linux", target_arch = "x86_64"))'.dependencies]
+libc = "0.2"
+object = { version = "0.37", default-features = false, features = ["read", "std"] }
+iced-x86 = { version = "1", default-features = false, features = ["std", "decoder", "encoder", "block_encoder", "instr_info"] }
+serde_json = "1"

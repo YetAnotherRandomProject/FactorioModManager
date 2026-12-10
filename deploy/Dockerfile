@@ -13,8 +13,8 @@ FROM rust:1-bookworm AS server
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
-# Seuls fmm-core et fmm-server sont compilés (pas l'app de bureau ni Slint).
-RUN cargo build --release --locked -p fmm-server
+# Seuls fmm-core, fmm-server et la sonde sont compilés (pas l'app de bureau ni Slint).
+RUN cargo build --release --locked -p fmm-server -p fmm-probe
 
 # trixie : glibc 2.41, requise par le headless arm64 2.1 (>= 2.38, voir tools/spike/RESULTS.md).
 FROM debian:trixie-slim
@@ -24,6 +24,8 @@ RUN apt-get update \
     && useradd --system --uid 845 --home-dir /data --shell /usr/sbin/nologin factorio \
     && mkdir -p /data && chown factorio:factorio /data
 COPY --from=server /src/target/release/fmm-server /usr/local/bin/fmm-server
+# Sonde native (x86_64 seulement, vide ailleurs) : events du jeu sans mod. FMM_PROBE=off la coupe.
+COPY --from=server /src/target/release/libfmm_probe.so /usr/local/lib/fmm/libfmm_probe.so
 COPY --from=web /web/build /opt/fmm/web
 ENV FMM_DATA=/data FMM_WEB=/opt/fmm/web FMM_LISTEN=0.0.0.0:8080
 USER factorio

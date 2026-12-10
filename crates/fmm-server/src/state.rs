@@ -19,6 +19,9 @@ pub struct Config {
     pub listen: SocketAddr,
     /// Dossier du build de l'interface web (index.html).
     pub web: PathBuf,
+    /// Sonde native chargée dans le headless x86_64 (`LD_PRELOAD`) pour relayer les events du
+    /// jeu ; `None` si la bibliothèque est absente ou si `FMM_PROBE=off`.
+    pub probe: Option<PathBuf>,
 }
 
 impl Config {
@@ -28,6 +31,9 @@ impl Config {
             data: var("FMM_DATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/data")),
             listen: var("FMM_LISTEN").and_then(|v| v.parse().ok()).unwrap_or(([0, 0, 0, 0], 8080).into()),
             web: var("FMM_WEB").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("web")),
+            probe: (var("FMM_PROBE").as_deref() != Some("off"))
+                .then(|| var("FMM_PROBE_LIB").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/usr/local/lib/fmm/libfmm_probe.so")))
+                .filter(|p| p.is_file()),
         }
     }
 

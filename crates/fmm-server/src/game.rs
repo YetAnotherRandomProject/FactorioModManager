@@ -13,7 +13,7 @@ use serde::Serialize;
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{ChildStdin, Command};
@@ -66,6 +66,10 @@ pub struct Game {
     history: Mutex<VecDeque<LogLine>>,
     seq: Mutex<u64>,
     pub tx: broadcast::Sender<LogLine>,
+    /// Events du jeu relayés par la sonde native (voir probe.rs), un objet JSON chacun.
+    pub events: broadcast::Sender<Arc<serde_json::Value>>,
+    /// Écoute du socket de la sonde pour la partie en cours.
+    probe: Mutex<Option<tokio::task::JoinHandle<()>>>,
 }
 
 const HISTORY: usize = 2000;
@@ -101,6 +105,21 @@ impl Game {
             history: Mutex::new(VecDeque::new()),
             seq: Mutex::new(0),
             tx: broadcast::channel(1024).0,
+            events: broadcast::channel(4096).0,
+            probe: Mutex::new(None),
+        }
+    }
+
+    /// Remplace l'écoute de la sonde (celle d'une partie précédente est arrêtée).
+    pub fn set_probe_task(&self, task: tokio::task::JoinHandle<()>) {
+        if let Some(old) = self.probe.lock().unwrap().replace(task) {
+            old.abort();
+        }
+    }
+
+    fn stop_probe(&self) {
+        if let Some(task) = self.probe.lock().unwrap().take() {
+            task.abort();
         }
     }
 
@@ -313,6 +332,10 @@ pub async fn start(app: &App, l: Launch) -> Result<()> {
     if app.db().lists.whitelist_enabled {
         cmd.arg("--use-server-whitelist").arg("--server-whitelist").arg(l.run_dir.join("server-whitelist.json"));
     }
+    // Sonde native : events du jeu sur un socket, sans mod (les succès restent actifs).
+    for (k, v) in crate::probe::listen(app, &l.exe, &l.run_dir).unwrap_or_default() {
+        cmd.env(k, v);
+    }
     let mut child = cmd.spawn().with_context(|| format!("lancement de {}", l.exe.display()))?;
     let launched_mods = app.db().saves.iter().find(|s| s.id == l.save_id).map(|s| s.mods.clone());
     let generation = {
@@ -391,7 +414,9 @@ pub async fn start(app: &App, l: Launch) -> Result<()> {
         tokio::spawn(async move {
             let mut lines = BufReader::new(err).lines();
             while let Ok(Some(line)) = lines.next_line().await {
-                app.game.push("error", line);
+                // Messages de la sonde native (chargement, hooks) : informatifs.
+                let kind = if line.starts_with("[fmm-probe]") { "manager" } else { "error" };
+                app.game.push(kind, line);
             }
         });
     }
@@ -419,6 +444,9 @@ pub async fn start(app: &App, l: Launch) -> Result<()> {
             }
         }
         *app2.game.stdin.lock().unwrap() = None;
+        if app2.game.state().generation == generation {
+            app2.game.stop_probe();
+        }
         let _ = app2.update(|db| {
             if let Some(s) = db.saves.iter_mut().find(|s| s.id == save_id) {
                 s.last_played = Some(now());
