@@ -6,6 +6,7 @@
 //! jamais la mémoire du jeu.
 
 use crate::hooks::{Arg, EVENTS};
+use crate::sites::{self, Field, Kind};
 use object::{Object, ObjectSection, ObjectSymbol};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
@@ -46,6 +47,8 @@ struct Layout {
     force_name: usize,
     /// `Map` : tick `u64` (`LuaGameScript::luaReadTick`).
     map_tick: usize,
+    /// `Map` : `std::vector<ForceData*>` indexé par `ForceID` (`LuaForce::LuaForce`).
+    map_forces: usize,
     /// `CommandProcessor` → objet dont `players` (`std::vector<Player*>`) est à `players`
     /// (`CommandProcessor::kickPlayer`).
     commands_map: usize,
@@ -75,6 +78,7 @@ const LAYOUT_2_1_25: Layout = Layout {
     tech_force: 0x8,
     force_name: 0x28,
     map_tick: 0x190,
+    map_forces: 0x3c8,
     commands_map: 0x8,
     players: 0x348,
     join_name: 0x18,
@@ -168,7 +172,17 @@ const SPECIALS: &[(&str, &str, Special)] = &[
 /// Tables `PrototypeList<…>::indexToPrototype` (`std::vector<Prototype*>`) : nom par id.
 const TECH_TABLE: &str = "_ZN13PrototypeListI19TechnologyPrototypeE16indexToPrototypeE";
 const ACHIEVEMENT_TABLE: &str = "_ZN13PrototypeListI20AchievementPrototypeE16indexToPrototypeE";
-const TABLES: [&str; 2] = [TECH_TABLE, ACHIEVEMENT_TABLE];
+/// Tables de prototypes : technologies, succès, puis celles des points d'émission (même ordre
+/// que `sites::Proto`, à partir de `PROTO_TABLE0`).
+const TABLES: [&str; 6] = [
+    TECH_TABLE,
+    ACHIEVEMENT_TABLE,
+    "_ZN13PrototypeListI16QualityPrototypeE16indexToPrototypeE",
+    "_ZN13PrototypeListI15EntityPrototypeE16indexToPrototypeE",
+    "_ZN13PrototypeListI13ItemPrototypeE16indexToPrototypeE",
+    "_ZN13PrototypeListI10DamageTypeE16indexToPrototypeE",
+];
+const PROTO_TABLE0: usize = 2;
 
 const SPECIAL0: usize = EVENTS.len();
 const HOOKS: usize = EVENTS.len() + SPECIALS.len();
@@ -182,8 +196,12 @@ const MAX_TEXT: usize = 4096;
 
 enum Val {
     U(u64),
+    I(i64),
     F(f64),
+    B(bool),
     S(String),
+    /// Position `{x, y}`.
+    P(f64, f64),
     Null,
 }
 
@@ -201,7 +219,9 @@ static DROPPED: AtomicU64 = AtomicU64::new(0);
 /// Dernier tick vu à l'entrée de `Map::runUpdateTick`.
 static TICK: AtomicU64 = AtomicU64::new(0);
 /// Adresses (relogées) des tables de prototypes.
-static TABLE_ADDR: [AtomicUsize; 2] = [const { AtomicUsize::new(0) }; 2];
+static TABLE_ADDR: [AtomicUsize; TABLES.len()] = [const { AtomicUsize::new(0) }; TABLES.len()];
+/// `Map*` vu à `Map::runUpdateTick` (forces d'après leur id).
+static MAP: AtomicUsize = AtomicUsize::new(0);
 /// Intervalle minimal entre deux positions d'un même joueur (ms).
 static POSITION_MS: AtomicU64 = AtomicU64::new(100);
 /// Par joueur : dernière position envoyée (x, y empaquetés) et son instant (ms depuis le départ).
@@ -360,18 +380,105 @@ fn queue(tx: &SyncSender<Msg>, msg: Msg) {
     }
 }
 
-/// Event de chaque point d'émission détourné (indice passé par le trampoline).
-static SITE_EVENTS: OnceLock<Vec<&'static str>> = OnceLock::new();
+/// Event et champs de chaque point d'émission détourné (indice passé par le trampoline).
+static SITE_EVENTS: OnceLock<Vec<(&'static str, &'static [Field])>> = OnceLock::new();
 
-/// Passage par un point d'émission : l'event, sans données pour l'instant. `regs` (registres au
-/// moment du passage, voir `hook::install_site`) servira à lire les données au cas par cas.
-extern "C" fn on_site(index: usize, _regs: *const u64) {
+/// Passage par un point d'émission : l'event et ses champs, lus depuis les registres du moment
+/// (`regs`, voir `hook::install_site`) par lectures sûres.
+extern "C" fn on_site(index: usize, regs: *const u64) {
     let _ = std::panic::catch_unwind(|| {
         let (Some(tx), Some(events)) = (TX.get(), SITE_EVENTS.get()) else { return };
-        let Some(&ev) = events.get(index) else { return };
-        queue(tx, Msg { at: Instant::now(), tick: TICK.load(Relaxed), ev, fields: Vec::new() });
+        let Some(&(ev, fields)) = events.get(index) else { return };
+        let at = Instant::now();
+        // SAFETY : le trampoline passe l'adresse des 15 registres sauvegardés.
+        let regs: &[u64; 15] = unsafe { &*(regs as *const [u64; 15]) };
+        let mut f = Vec::new();
+        if let Some(l) = LAYOUT.get() {
+            for field in fields {
+                site_field(&mut f, field, regs, l);
+            }
+        }
+        queue(tx, Msg { at, tick: TICK.load(Relaxed), ev, fields: f });
     });
 }
+
+/// `std::string` lu de façon sûre.
+fn peek_string(s: usize) -> Option<String> {
+    let ptr = sites::peek_int(s, 8, false)? as usize;
+    let len = sites::peek_int(s + 8, 8, false)? as usize;
+    peek_bytes(ptr, len)
+}
+
+fn peek_bytes(ptr: usize, len: usize) -> Option<String> {
+    if len == 0 {
+        return Some(String::new());
+    }
+    let mut buf = vec![0u8; len.min(MAX_TEXT)];
+    sites::peek(ptr, &mut buf)?;
+    Some(String::from_utf8_lossy(&buf).into_owned())
+}
+
+/// Nom d'un prototype (`name` à `proto_name`) d'après son id dans une table `indexToPrototype`.
+fn peek_proto_name(table: usize, id: u64, l: &Layout) -> Option<String> {
+    let vec = TABLE_ADDR.get(table)?.load(Relaxed);
+    let begin = sites::peek_int(vec, 8, false)? as usize;
+    let end = sites::peek_int(vec + 8, 8, false)? as usize;
+    if id as usize >= end.saturating_sub(begin) / 8 {
+        return None;
+    }
+    let proto = sites::peek_int(begin + id as usize * 8, 8, false)? as usize;
+    peek_string(proto + l.proto_name)
+}
+
+fn peek_force_name(id: u64, l: &Layout) -> Option<String> {
+    let map = MAP.load(Relaxed);
+    if map == 0 {
+        return None;
+    }
+    let begin = sites::peek_int(map + l.map_forces, 8, false)? as usize;
+    let end = sites::peek_int(map + l.map_forces + 8, 8, false)? as usize;
+    if (id & 0xff) as usize >= end.saturating_sub(begin) / 8 {
+        return None;
+    }
+    let force = sites::peek_int(begin + (id & 0xff) as usize * 8, 8, false)? as usize;
+    peek_string(force + l.force_name)
+}
+
+/// Un champ d'un point d'émission ; valeur illisible : `null`.
+fn site_field(f: &mut Vec<(&'static str, Val)>, field: &Field, regs: &[u64; 15], l: &Layout) {
+    let value = sites::eval(field.value, regs);
+    let val = (|| {
+        let v = value?;
+        Some(match field.kind {
+            Kind::Int => Val::I(v as i64),
+            Kind::Num(scale) => Val::F(v as i64 as f64 * scale),
+            Kind::Bool => Val::B(v & 0xff != 0),
+            Kind::Str => Val::S(peek_bytes(v as usize, sites::eval(field.extra, regs)? as usize)?),
+            Kind::Force => Val::S(peek_force_name(v, l)?),
+            Kind::Proto(p) => Val::S(peek_proto_name(PROTO_TABLE0 + p as usize, v, l)?),
+            Kind::Pos(scale) => {
+                let y = sites::eval(field.extra, regs)?;
+                Val::P(v as i64 as f64 * scale, y as i64 as f64 * scale)
+            }
+            Kind::Entity(position_key) => {
+                let entity = v as usize;
+                let proto = sites::peek_int(entity + l.entity_prototype, 8, false)? as usize;
+                let name = peek_string(proto + l.proto_name)?;
+                let x = sites::peek_int(entity + l.entity_position, 4, true)? as i64 as f64 / 256.0;
+                let y = sites::peek_int(entity + l.entity_position + 4, 4, true)? as i64 as f64 / 256.0;
+                f.push((field.key, Val::S(name)));
+                f.push((position_key, Val::P(x, y)));
+                return None;
+            }
+        })
+    })();
+    match val {
+        Some(v) => f.push((field.key, v)),
+        None if !matches!(field.kind, Kind::Entity(_)) || value.is_none() => f.push((field.key, Val::Null)),
+        None => {}
+    }
+}
+
 
 /// Données d'un hook spécial ; `None` : pas d'event à émettre.
 fn special(kind: Special, a: [usize; 4], at: Instant, l: &Layout) -> Option<Vec<(&'static str, Val)>> {
@@ -379,6 +486,7 @@ fn special(kind: Special, a: [usize; 4], at: Instant, l: &Layout) -> Option<Vec<
     match kind {
         Special::Tick => {
             TICK.store(unsafe { read::<u64>(a[0], l.map_tick) }, Relaxed);
+            MAP.store(a[0], Relaxed);
             return None;
         }
         Special::Position => position(&mut f, a[0], a[1], at, l)?,
@@ -560,13 +668,13 @@ fn start() -> Result<(), String> {
     }
 
     // Points d'émission : seulement sur une build vérifiée (table des ids d'events).
-    let mut site_events: Vec<&'static str> = Vec::new();
+    let mut site_events: Vec<(&'static str, &'static [Field])> = Vec::new();
     let mut site_at = Vec::new();
     if layout.is_some() && !std::is_x86_feature_detected!("xsave") {
         eprintln!("[fmm-probe] processeur sans XSAVE : points d'émission ignorés");
     } else if layout.is_some() {
         for site in &sites {
-            site_events.push(site.event);
+            site_events.push((site.event, sites::fields_at(site.at)));
             site_at.push(bias + site.at);
         }
     }
@@ -575,10 +683,10 @@ fn start() -> Result<(), String> {
     for (k, at) in site_at.iter().enumerate() {
         match unsafe { crate::hook::install_site(*at, on_site, k) } {
             Ok(()) => site_ok += 1,
-            Err(e) => eprintln!("[fmm-probe] point d'émission {} ({at:#x}) : {e}", site_events[k]),
+            Err(e) => eprintln!("[fmm-probe] point d'émission {} ({at:#x}) : {e}", site_events[k].0),
         }
     }
-    let mut site_names: Vec<&str> = site_events.clone();
+    let mut site_names: Vec<&str> = site_events.iter().map(|s| s.0).collect();
     site_names.sort_unstable();
     site_names.dedup();
     for name in site_names.iter().copied() {
@@ -737,7 +845,10 @@ fn encode(m: Msg) -> Value {
     for (k, v) in m.fields {
         let v = match v {
             Val::U(n) => json!(n),
+            Val::I(n) => json!(n),
             Val::F(x) => json!(x),
+            Val::B(b) => json!(b),
+            Val::P(x, y) => json!({ "x": x, "y": y }),
             Val::S(s) => json!(s),
             Val::Null => Value::Null,
         };

@@ -8,6 +8,109 @@ use crate::hook;
 use iced_x86::{Decoder, DecoderOptions, FlowControl, Mnemonic, OpKind, Register};
 use std::ops::Range;
 
+mod data;
+pub use data::SITE_DATA;
+
+/// Une opération du chemin vers une valeur, évalué sur une pile : registre ou adresse dans la
+/// pile au point d'émission, lecture mémoire, addition.
+#[derive(Clone, Copy, Debug)]
+pub enum Op {
+    /// Registre au point d'émission (indice dans `regs`, voir `hook::install_site`).
+    Reg(u8),
+    /// `rbp + décalage` au point d'émission.
+    Addr(i32),
+    /// Lecture de `largeur` octets à `valeur + décalage` (signée si demandé ; 4 octets : signée).
+    Ld(i32, u8, bool),
+    Add(i64),
+}
+
+/// Table de prototypes (`PrototypeList<…>::indexToPrototype`) qui donne le nom d'un id.
+#[derive(Clone, Copy, Debug)]
+pub enum Proto {
+    Quality,
+    Entity,
+    Item,
+    Damage,
+}
+
+/// Ce que représente la valeur d'un champ.
+#[derive(Clone, Copy, Debug)]
+pub enum Kind {
+    Int,
+    /// Nombre à virgule : entier × échelle.
+    Num(f64),
+    Bool,
+    /// `Entity*` : nom (sous la clé du champ) et position (sous la clé donnée).
+    Entity(&'static str),
+    /// `ForceID` : nom de la force.
+    Force,
+    /// Id de prototype : son nom.
+    Proto(Proto),
+    /// Position : `value` = x, `extra` = y, entiers × échelle.
+    Pos(f64),
+    /// Texte : `value` = pointeur, `extra` = longueur.
+    Str,
+}
+
+/// Un champ Lua de l'event et le chemin de sa valeur.
+#[derive(Debug)]
+pub struct Field {
+    pub key: &'static str,
+    pub kind: Kind,
+    pub value: &'static [Op],
+    pub extra: &'static [Op],
+}
+
+/// Champs relevés pour le point d'émission d'adresse (non relogée) `at`.
+pub fn fields_at(at: usize) -> &'static [Field] {
+    SITE_DATA
+        .binary_search_by_key(&(at as u64), |&(a, _)| a)
+        .map_or(&[], |k| SITE_DATA[k].1)
+}
+
+/// Lecture sûre de la mémoire du jeu : une adresse invalide donne `None` au lieu d'un crash
+/// (`process_vm_readv` sur le processus lui-même).
+pub fn peek(addr: usize, buf: &mut [u8]) -> Option<()> {
+    if addr < 0x1000 || buf.is_empty() {
+        return None;
+    }
+    let local = libc::iovec { iov_base: buf.as_mut_ptr() as *mut libc::c_void, iov_len: buf.len() };
+    let remote = libc::iovec { iov_base: addr as *mut libc::c_void, iov_len: buf.len() };
+    let n = unsafe { libc::process_vm_readv(libc::getpid(), &local, 1, &remote, 1, 0) };
+    (n == buf.len() as isize).then_some(())
+}
+
+/// Entier de `width` octets à `addr` (4 octets : signé).
+pub fn peek_int(addr: usize, width: u8, signed: bool) -> Option<u64> {
+    let mut b = [0u8; 8];
+    let w = width.clamp(1, 8) as usize;
+    peek(addr, &mut b[..w])?;
+    let v = u64::from_le_bytes(b);
+    Some(match (w, signed || w == 4) {
+        (1, true) => v as u8 as i8 as i64 as u64,
+        (2, true) => v as u16 as i16 as i64 as u64,
+        (4, true) => v as u32 as i32 as i64 as u64,
+        _ => v,
+    })
+}
+
+/// Évalue un chemin ; `regs` : registres au point d'émission.
+pub fn eval(ops: &[Op], regs: &[u64; 15]) -> Option<u64> {
+    let mut v: Option<u64> = None;
+    for op in ops {
+        v = Some(match *op {
+            Op::Reg(r) => *regs.get(r as usize)?,
+            Op::Addr(off) => regs[RBP].wrapping_add(off as i64 as u64),
+            Op::Ld(off, w, signed) => peek_int(v?.wrapping_add(off as i64 as u64) as usize, w, signed)?,
+            Op::Add(k) => v?.wrapping_add(k as u64),
+        });
+    }
+    v
+}
+
+/// Indice de `rbp` dans `regs`.
+const RBP: usize = 10;
+
 /// `defines.events` du jeu 2.1.25, sans le préfixe `on_` (id = indice).
 #[rustfmt::skip]
 pub const EVENT_NAMES: [&str; 227] = [
