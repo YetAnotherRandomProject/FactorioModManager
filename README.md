@@ -32,9 +32,14 @@ Télécharger l'installateur de la [dernière release](https://github.com/YetAno
 Le dépôt est un workspace Cargo :
 
 - `crates/fmm-desktop` : l'application de bureau (paquet `factorio-mod-manager`) ;
-- `crates/fmm-core` : code commun (versions, saves, portail, dépôt de mods, client du serveur manager).
+- `crates/fmm-core` : sous-module [fmm-core](https://github.com/YetAnotherRandomProject/fmm-core), code commun avec le serveur manager (versions, saves, portail, dépôt de mods, client du serveur manager).
 
 Le serveur manager a son propre dépôt : [FactorioServerManager](https://github.com/YetAnotherRandomProject/FactorioServerManager).
+
+`crates/fmm-core` est le sous-module Git [fmm-core](https://github.com/YetAnotherRandomProject/fmm-core), partagé avec l'autre projet. Cloner avec
+`git clone --recurse-submodules`, ou lancer `git submodule update --init` dans un clone existant.
+Une modification de fmm-core se commite et se pousse dans le sous-module, puis on commite le
+nouveau pointeur ici.
 
 ```sh
 cargo run            # lancer l'application

@@ -1,0 +1,3 @@
+[submodule "crates/fmm-core"]
+	path = crates/fmm-core
+	url = https://github.com/YetAnotherRandomProject/fmm-core.git
