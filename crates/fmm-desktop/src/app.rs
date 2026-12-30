@@ -4163,7 +4163,17 @@ fn query_server(c: &Shared, w: &Weak<AppWindow>, input: String) -> Result<String
 
 fn server_source(info: &ServerInfo) -> String {
     match &info.manager {
-        Some(m) => format!("Serveur manager : {} ({})", manager::host_of(&m.base), m.base),
+        Some(m) => {
+            let mut s = format!("Serveur manager : {} ({})", manager::host_of(&m.base), m.base);
+            // Modpack lié à l'adresse du jeu, manager trouvé en repli (voir `server::query`).
+            if info.address != m.base {
+                s.push_str(&format!(
+                    "\nLe jeu ({}) ne répond pas, il est peut-être en train de démarrer : mods lus par l'API publique du serveur.",
+                    info.address
+                ));
+            }
+            s
+        }
         None => format!("Serveur : {}", info.address),
     }
 }

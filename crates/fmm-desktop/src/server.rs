@@ -1,12 +1,14 @@
 //! Liste des mods d'un serveur multijoueur, sans lancer le jeu.
 //!
 //! Par adresse : interrogation directe du serveur en UDP (serveurs listés ou non), avec repli sur
-//! l'API du matchmaking (multiplayer.factorio.com). Par ID de partie : API du matchmaking.
+//! l'API publique d'un serveur manager du même hôte (elle répond pendant le démarrage du jeu), puis
+//! sur l'API du matchmaking (multiplayer.factorio.com). Par ID de partie : API du matchmaking.
 
 use anyhow::{Context, Result, anyhow, bail};
 use serde::Deserialize;
 use std::net::{SocketAddr, ToSocketAddrs};
-use std::time::Duration;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use crate::version::Version;
 use fmm_core::manager;
@@ -42,7 +44,10 @@ impl ManagerSource {
 
 /// Mods de la partie en cours d'un serveur manager (`base` normalisée).
 pub fn query_manager(base: &str) -> Result<ServerInfo> {
-    let m = manager::fetch_manifest(base)?;
+    from_manifest(base, manager::fetch_manifest(base)?)
+}
+
+fn from_manifest(base: &str, m: manager::PublicManifest) -> Result<ServerInfo> {
     if !m.running {
         bail!("aucune partie en cours sur le serveur manager {}", manager::host_of(base));
     }
@@ -58,6 +63,34 @@ pub fn query_manager(base: &str) -> Result<ServerInfo> {
         mods,
         manager: Some(ManagerSource { base: base.to_string(), mods: m.mods }),
     })
+}
+
+/// Délai total accordé à la recherche d'un serveur manager.
+const DISCOVER_TIMEOUT: Duration = Duration::from_secs(12);
+
+/// Adresses où chercher le serveur manager d'un hôte de jeu, par préférence : derrière un proxy
+/// HTTPS, ou sur le port par défaut de fmm-server.
+fn manager_candidates(host: &str) -> Vec<String> {
+    let host = if host.contains(':') { format!("[{host}]") } else { host.to_string() };
+    vec![format!("https://{host}"), format!("http://{host}:8080")]
+}
+
+/// Interroge les adresses en parallèle et garde la première, par ordre de préférence, où un serveur
+/// manager répond. `None` : aucun manager ; `Some(Err)` : manager trouvé, mais sans partie en cours.
+fn discover_manager(bases: Vec<String>) -> Option<Result<ServerInfo>> {
+    let deadline = Instant::now() + DISCOVER_TIMEOUT;
+    let pending: Vec<_> = bases
+        .into_iter()
+        .map(|base| {
+            let (tx, rx) = mpsc::channel();
+            std::thread::spawn(move || {
+                let found = manager::fetch_manifest(&base).ok().map(|m| from_manifest(&base, m));
+                let _ = tx.send(found);
+            });
+            rx
+        })
+        .collect();
+    pending.into_iter().find_map(|rx| rx.recv_timeout(deadline.saturating_duration_since(Instant::now())).ok().flatten())
 }
 
 /// Ce que l'utilisateur a saisi : un ID de partie du matchmaking ou une adresse.
@@ -191,7 +224,8 @@ fn details(client: &reqwest::blocking::Client, id: u64) -> Result<ServerInfo> {
 /// Mods du serveur désigné par `input` (ID de partie ou adresse).
 ///
 /// Par adresse, le serveur est interrogé directement (fonctionne aussi pour les serveurs non listés) ;
-/// en cas d'échec, on le cherche dans la liste publique du matchmaking.
+/// en cas d'échec (jeu en démarrage, par exemple), on lit l'API publique du serveur manager du même
+/// hôte s'il y en a un, puis on cherche la partie dans la liste publique du matchmaking.
 ///
 /// `game` : version et build du jeu installé, annoncés au serveur (une version récente du protocole
 /// reste probablement compatible avec les clients de la même version).
@@ -211,6 +245,12 @@ pub fn query(input: &str, creds: Option<&(String, String)>, game: Option<(Versio
             let direct_err = match direct::query(&addrs, game.unwrap_or(direct::FALLBACK_VERSION)) {
                 Ok(info) => return Ok(ServerInfo { address: format!("{host}:{port}"), ..info }),
                 Err(e) => e,
+            };
+            let direct_err = match discover_manager(manager_candidates(&host)) {
+                // L'adresse du jeu reste celle du modpack : l'UDP sera réessayé la prochaine fois.
+                Some(Ok(info)) => return Ok(ServerInfo { address: format!("{host}:{port}"), ..info }),
+                Some(Err(stopped)) => stopped,
+                None => direct_err,
             };
             let Some(creds) = creds else {
                 return Err(direct_err.context(format!("{host}:{port} n'a pas répondu")));
@@ -233,7 +273,6 @@ mod direct {
     use super::*;
     use std::collections::BTreeMap;
     use std::net::UdpSocket;
-    use std::time::Instant;
 
     const CONNECTION_REQUEST: u8 = 2;
     const CONNECTION_REQUEST_REPLY: u8 = 3;
@@ -487,6 +526,44 @@ mod tests {
     }
 
     #[test]
+    fn manager_addresses() {
+        assert_eq!(manager_candidates("serveur.fr"), ["https://serveur.fr", "http://serveur.fr:8080"]);
+        assert_eq!(manager_candidates("::1"), ["https://[::1]", "http://[::1]:8080"]);
+    }
+
+    /// Petit serveur HTTP local qui donne toujours la même réponse ; renvoie son adresse de base.
+    fn http_stub(status: &'static str, body: &'static str) -> String {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", l.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for mut s in l.incoming().flatten() {
+                let _ = s.read(&mut [0u8; 4096]);
+                let _ = write!(s, "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            }
+        });
+        base
+    }
+
+    #[test]
+    fn discovers_manager() {
+        let other = http_stub("404 Not Found", "<html>");
+        let site = http_stub("200 OK", "<html>");
+        let stopped = http_stub("200 OK", r#"{"running":false,"server":"x"}"#);
+        let up = http_stub(
+            "200 OK",
+            r#"{"running":true,"server":"Test","game_version":"2.1.28","builtins":[{"name":"base","enabled":true}],
+                "mods":[{"name":"a","version":"1.2.3","sha1":"0123456789abcdef0123456789abcdef01234567","size":1,"url":null}]}"#,
+        );
+        assert!(discover_manager(vec![other.clone(), site.clone()]).is_none());
+        let info = discover_manager(vec![other, site, up.clone()]).unwrap().unwrap();
+        assert_eq!(info.manager.unwrap().base, up);
+        assert_eq!(info.mods, vec![("base".into(), Version(2, 1, 28)), ("a".into(), Version(1, 2, 3))]);
+        let err = discover_manager(vec![stopped]).unwrap().unwrap_err();
+        assert!(err.to_string().contains("aucune partie en cours"));
+    }
+
+    #[test]
     fn finds_mods_in_deny_message() {
         let mut msg = vec![1, 2, 3, 4, 8, 3, b'a', b'b', b'c', 0x20, 0xff, 0, 0];
         msg.extend_from_slice(&[0xff, 2, 0, 0, 0]);
@@ -527,6 +604,19 @@ mod live_manager {
 
 #[cfg(test)]
 mod live {
+    /// Jeu muet (port UDP sans serveur, comme pendant un démarrage) : la liste vient de l'API publique
+    /// du serveur manager du même hôte. `cargo test -- --ignored live_starting` (réseau).
+    #[test]
+    #[ignore]
+    fn live_starting() {
+        let host = std::env::var("FMM_SERVER").unwrap_or_else(|_| "factorio.ftnl.fr".into());
+        let target = format!("{host}:34999");
+        let info = super::query(&target, None, None).unwrap();
+        println!("{} @ {} ({:?}) : {} mods", info.name, info.address, info.game_version, info.mods.len());
+        assert_eq!(info.address, target);
+        assert!(info.manager.is_some() && !info.mods.is_empty());
+    }
+
     /// `cargo test -- --ignored live_query` (réseau + identifiants du portail).
     #[test]
     #[ignore]
